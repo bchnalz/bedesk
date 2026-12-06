@@ -118,6 +118,7 @@ jobs:
         run: python res/update/generate_update_metadata.py check-key
 
   generate-sbom:
+    if: false  # BeDesk: platform not built
     needs: [validate-update-metadata-keys]
     runs-on: ubuntu-latest
 
@@ -224,6 +225,13 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+
+      - name: Apply BeDesk branding
+        shell: bash
+        env:
+          BEDESK_SERVER: ${{ secrets.BEDESK_SERVER }}
+          BEDESK_KEY: ${{ secrets.BEDESK_KEY }}
+        run: python3 bedesk/brand.py
 
       - name: Restore bridge files
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -542,7 +550,10 @@ jobs:
         if: env.UPLOAD_ARTIFACT == 'true'
         run: |
           pushd ./res/msi
-          python preprocess.py --arp -d ../../rustdesk
+          # BeDesk: the MSI looks for <app-name>.exe in the folder it packs
+          Copy-Item -Recurse ../../rustdesk ../../bedesk-msi
+          Rename-Item ../../bedesk-msi/rustdesk.exe BeDesk.exe
+          python preprocess.py --arp --app-name BeDesk -d ../../bedesk-msi
           nuget restore msi.sln
           $msiPlatform = if ('${{ matrix.job.arch }}' -eq 'aarch64') { 'ARM64' } else { 'x64' }
           msbuild msi.sln -p:Configuration=Release -p:Platform=$msiPlatform /p:TargetVersion=Windows10
@@ -632,6 +643,7 @@ jobs:
 
   # The fallback for the flutter version, we use Sciter for 32bit Windows.
   build-for-windows-sciter:
+    if: false  # BeDesk: platform not built
     name: ${{ matrix.job.target }} (${{ matrix.job.os }})
     needs: [validate-update-metadata-keys]
     runs-on: ${{ matrix.job.os }}
@@ -858,7 +870,7 @@ jobs:
             ./SignOutput/rustdesk-*.exe
 
   build-rustdesk-ios:
-    if: ${{ inputs.upload-artifact }}
+    if: false  # BeDesk: platform not built
     name: build rustdesk ios ipa
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
@@ -1019,6 +1031,13 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+
+      - name: Apply BeDesk branding
+        shell: bash
+        env:
+          BEDESK_SERVER: ${{ secrets.BEDESK_SERVER }}
+          BEDESK_KEY: ${{ secrets.BEDESK_KEY }}
+        run: python3 bedesk/brand.py
 
       - name: Import the codesign cert
         if: env.MACOS_P12_BASE64 != null
@@ -1599,6 +1618,13 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
+      - name: Apply BeDesk branding
+        shell: bash
+        env:
+          BEDESK_SERVER: ${{ secrets.BEDESK_SERVER }}
+          BEDESK_KEY: ${{ secrets.BEDESK_KEY }}
+        run: python3 bedesk/brand.py
+
       - name: Check JNI natives are in ffi.FFI
         # Custom clients rename com.carriez.flutter_hbb; only ffi.FFI keeps its name.
         shell: bash
@@ -1902,6 +1928,13 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
+      - name: Apply BeDesk branding
+        shell: bash
+        env:
+          BEDESK_SERVER: ${{ secrets.BEDESK_SERVER }}
+          BEDESK_KEY: ${{ secrets.BEDESK_KEY }}
+        run: python3 bedesk/brand.py
+
       - name: Install flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
@@ -2074,6 +2107,13 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+
+      - name: Apply BeDesk branding
+        shell: bash
+        env:
+          BEDESK_SERVER: ${{ secrets.BEDESK_SERVER }}
+          BEDESK_KEY: ${{ secrets.BEDESK_KEY }}
+        run: python3 bedesk/brand.py
 
       - name: Set Swap Space
         uses: pierotofy/set-swap-space@49819abfb41bd9b44fb781159c033dba90353a7c # v1.0
@@ -2513,7 +2553,7 @@ jobs:
   # the drm backend and libdrmtap, off until allow-drm-capture is on.
   # Built only when uploading (nightly, tags), as build-rustdesk-linux builds aarch64.
   build-rustdesk-linux-riscv64:
-    if: ${{ inputs.upload-artifact }}
+    if: false  # BeDesk: platform not built
     needs: [generate-bridge]
     name: build rustdesk linux riscv64
     runs-on: ubuntu-24.04
@@ -2800,7 +2840,7 @@ jobs:
           path: ${{ env.DEB }}
 
   build-rustdesk-linux-sciter:
-    if: ${{ inputs.upload-artifact }}
+    if: false  # BeDesk: platform not built
     needs: [validate-update-metadata-keys]
     runs-on: ${{ matrix.job.on }}
     name: build-rustdesk-linux-sciter ${{ matrix.job.target }}
@@ -3084,6 +3124,13 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
+      - name: Apply BeDesk branding
+        shell: bash
+        env:
+          BEDESK_SERVER: ${{ secrets.BEDESK_SERVER }}
+          BEDESK_KEY: ${{ secrets.BEDESK_KEY }}
+        run: python3 bedesk/brand.py
+
       - name: Download Binary
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -3121,12 +3168,12 @@ jobs:
             ./appimage/rustdesk-${{ env.VERSION }}-*.AppImage
 
   build-flatpak:
+    if: false  # BeDesk: platform not built
     name: Build flatpak ${{ matrix.job.target }}${{ matrix.job.suffix }}
     needs:
       - build-rustdesk-linux
       - build-rustdesk-linux-sciter
     runs-on: ${{ matrix.job.on }}
-    if: ${{ inputs.upload-artifact }}
     strategy:
       fail-fast: false
       matrix:

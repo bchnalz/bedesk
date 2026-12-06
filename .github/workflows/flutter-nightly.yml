@@ -1,9 +1,8 @@
-name: Flutter Nightly Build
+name: BeDesk Build
 
+# Run by hand from the Actions tab. Needs the BEDESK_SERVER and BEDESK_KEY
+# repository secrets. Installers appear under Releases > bedesk.
 on:
-  schedule:
-    # schedule build every night
-    - cron: "0 0 * * *"
   workflow_dispatch:
 
 jobs:
@@ -12,4 +11,4 @@ jobs:
     secrets: inherit
     with:
       upload-artifact: true
-      upload-tag: "nightly"
+      upload-tag: "bedesk"
