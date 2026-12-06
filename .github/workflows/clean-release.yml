@@ -1,0 +1,32 @@
+name: Clean old release files
+
+# Deletes files in the 'bedesk' release that were uploaded before a given
+# time, so out-of-date installers can't be downloaded by mistake.
+on:
+  workflow_dispatch:
+    inputs:
+      older-than:
+        description: "Delete files uploaded before this UTC time (e.g. 2026-12-06T11:55:00Z)"
+        required: true
+        type: string
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Delete old assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CUTOFF: ${{ inputs.older-than }}
+        run: |
+          set -euo pipefail
+          rel=$(gh api "repos/$REPO/releases/tags/bedesk" --jq .id)
+          gh api "repos/$REPO/releases/$rel/assets?per_page=100" \
+            --jq ".[] | select(.updated_at < \"$CUTOFF\") | \"\(.id) \(.name)\"" |
+          while read -r id name; do
+            echo "deleting $name"
+            gh api -X DELETE "repos/$REPO/releases/assets/$id"
+          done
