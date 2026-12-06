@@ -24,6 +24,6 @@ BeDesk is a branded build of [RustDesk](https://github.com/rustdesk/rustdesk)
 ## Server
 
 On the always-on Windows PC, run `bedesk/server/setup-server.ps1` in
-PowerShell as Administrator. It installs the server as two Windows services,
+PowerShell as Administrator. It installs the server to start with Windows (two Scheduled Tasks),
 opens the firewall and prints the key. Forward TCP 21115-21117 and UDP 21116
 on the router to that PC.
