@@ -34,8 +34,8 @@ def edit(rel, pairs, required=True):
 
 # Our server. The key is a public key, so it is safe to keep here; the
 # BEDESK_SERVER / BEDESK_KEY repository secrets override these if set.
-DEFAULT_SERVER = "118.99.125.96"
-DEFAULT_KEY = "s3ERvF0cAnD2QEXwrzl4qMdBMdeNgiDpNfTKohwwDnw="
+DEFAULT_SERVER = "139.190.110.131"
+DEFAULT_KEY = "QZYwZp3XWrJ+LZQ0USKfe1RFZEs+UHH8X5UPcXXyNY8="
 server = os.environ.get("BEDESK_SERVER", "").strip() or DEFAULT_SERVER
 key = os.environ.get("BEDESK_KEY", "").strip() or DEFAULT_KEY
 
