@@ -11,6 +11,12 @@
 # Leave empty to give every PC its own random password (recommended).
 $FixedPassword = ""
 
+# Online list (bedesk/collector/setup-collector.sh on the VPS prints these).
+# Leave $UploadKey empty to only write the CSV next to this script.
+$CollectorUrl = "https://139.190.110.131"
+$UploadKey    = ""
+$Pin          = ""
+
 $ErrorActionPreference = "Stop"
 $here   = Split-Path -Parent $MyInvocation.MyCommand.Path
 $csv    = Join-Path $here "bedesk-devices.csv"
@@ -59,7 +65,42 @@ if ($FixedPassword) {
 $res = (& $exe --password $pw | Out-String).Trim()
 if ($res -notmatch "Done") { Fail "gagal mengatur password: $res" }
 
-# 4. Record
+# 4. Send to the online list (HTTPS, certificate pinned)
+$sent = $false
+if ($UploadKey -and $Pin) {
+    try {
+        if (-not ("BeDeskPin" -as [type])) {
+            Add-Type @"
+using System;
+using System.Net.Security;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+public static class BeDeskPin {
+    public static string Pin;
+    public static bool Check(object s, X509Certificate c, X509Chain ch, SslPolicyErrors e) {
+        using (var h = SHA256.Create()) {
+            var hex = BitConverter.ToString(h.ComputeHash(c.GetRawCertData())).Replace("-", "").ToLower();
+            return hex.StartsWith(Pin);
+        }
+    }
+}
+"@
+        }
+        [BeDeskPin]::Pin = ($Pin -replace '\s', '').ToLower()
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        [Net.ServicePointManager]::ServerCertificateValidationCallback = [Net.Security.RemoteCertificateValidationCallback][BeDeskPin]::Check
+        $body = @{ pc = $env:COMPUTERNAME; user = (Get-CimInstance Win32_ComputerSystem).UserName; id = $id; password = $pw } | ConvertTo-Json
+        $r = Invoke-RestMethod -Method Post -Uri "$CollectorUrl/add" -TimeoutSec 20 `
+               -Headers @{ "X-Upload-Key" = ($UploadKey -replace '\s', '') } -ContentType "application/json" -Body $body
+        if ("$r".Trim() -eq "ok") { $sent = $true }
+    } catch {
+        Write-Host "Gagal mengirim ke daftar online: $($_.Exception.Message)" -ForegroundColor Yellow
+    } finally {
+        [Net.ServicePointManager]::ServerCertificateValidationCallback = $null
+    }
+}
+
+# 5. Record locally as well (backup)
 $row = [pscustomobject]@{
     Tanggal  = (Get-Date -Format "yyyy-MM-dd HH:mm")
     NamaPC   = $env:COMPUTERNAME
@@ -80,6 +121,7 @@ Write-Host "================ BeDesk siap ================" -ForegroundColor Gree
 Write-Host "Nama PC  : $($env:COMPUTERNAME)"
 Write-Host "ID       : $id"
 Write-Host "Password : $pw"
+Write-Host "Online   : $(if ($sent) { 'terkirim' } else { 'TIDAK terkirim (cek CSV)' })"
 Write-Host "Tercatat : $csv"
 Write-Host "============================================="
 Read-Host "Tekan Enter untuk menutup"
