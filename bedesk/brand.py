@@ -59,6 +59,9 @@ edit("flutter/windows/runner/Runner.rc", [
 ])
 edit("flutter/windows/runner/main.cpp", [('L"RustDesk"', f'L"{APP}"')])
 
+# Title of Windows message boxes (e.g. install errors).
+edit("src/platform/windows.rs", [('"RustDesk Output"', f'"{APP} Output"')])
+
 # Android launcher label.
 edit("flutter/android/app/src/main/AndroidManifest.xml", [
     ('android:label="RustDesk"', f'android:label="{APP}"'),
