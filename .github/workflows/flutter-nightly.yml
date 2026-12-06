@@ -4,6 +4,11 @@ name: BeDesk Build
 # repository secrets. Installers appear under Releases > bedesk.
 on:
   workflow_dispatch:
+    inputs:
+      windows-only:
+        description: "Build only Windows"
+        type: boolean
+        default: true
 
 jobs:
   run-flutter-nightly-build:
@@ -15,6 +20,7 @@ jobs:
     with:
       upload-artifact: true
       upload-tag: "bedesk"
+      windows-only: ${{ inputs.windows-only }}
 
   rename-release-files:
     # Upstream names every file rustdesk-*; rename them to bedesk-* once all
