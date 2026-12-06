@@ -7,6 +7,9 @@ on:
 
 jobs:
   run-flutter-nightly-build:
+    # The build publishes installers to a release, so it needs write access.
+    permissions:
+      contents: write
     uses: ./.github/workflows/flutter-build.yml
     secrets: inherit
     with:
