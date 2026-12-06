@@ -16,18 +16,30 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
     throw "Please run PowerShell as Administrator."
 }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$tmp = Join-Path $env:TEMP "bedesk-setup"
+# Microsoft Defender may flag remote-access server tools as "potentially
+# unwanted". If it blocks this script, see bedesk/server/README.md.
+New-Item -ItemType Directory -Force -Path $InstallDir, $NssmDir | Out-Null
+$tmp = Join-Path $InstallDir "download"
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 
-Write-Host "Downloading server files..."
+Write-Host "Downloading server files from the official GitHub releases..."
 Invoke-WebRequest $ServerZip -OutFile "$tmp\server.zip"
 Invoke-WebRequest $NssmZip   -OutFile "$tmp\nssm.zip"
-Expand-Archive "$tmp\server.zip" "$tmp\server" -Force
-Expand-Archive "$tmp\nssm.zip"   "$tmp\nssm"   -Force
 
-New-Item -ItemType Directory -Force -Path $InstallDir, $NssmDir | Out-Null
-Copy-Item "$tmp\nssm\win64\nssm.exe" $NssmDir -Force
-Copy-Item "$tmp\server\x86_64\hbbs.exe", "$tmp\server\x86_64\hbbr.exe" $InstallDir -Force
+# Unpack only the files we need (skips the old GUI installer in the zip).
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+function Extract-One($zip, $entryName, $dest) {
+    $z = [IO.Compression.ZipFile]::OpenRead($zip)
+    try {
+        $e = $z.Entries | Where-Object { $_.FullName -eq $entryName }
+        if (-not $e) { throw "$entryName not found in $zip" }
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $dest, $true)
+    } finally { $z.Dispose() }
+}
+Extract-One "$tmp\server.zip" "x86_64/hbbs.exe" "$InstallDir\hbbs.exe"
+Extract-One "$tmp\server.zip" "x86_64/hbbr.exe" "$InstallDir\hbbr.exe"
+Extract-One "$tmp\nssm.zip"   "win64/nssm.exe"  "$NssmDir\nssm.exe"
+Remove-Item -Recurse -Force $tmp
 $nssm = Join-Path $NssmDir "nssm.exe"
 
 foreach ($svc in @("BeDesk-hbbr", "BeDesk-hbbs")) {
