@@ -1570,12 +1570,6 @@ jobs:
           docker-images: true
           swap-storage: false
 
-      - name: Set Swap Space
-        # BeDesk: the Rust Android build can run out of memory on smaller runners.
-        uses: pierotofy/set-swap-space@49819abfb41bd9b44fb781159c033dba90353a7c # v1.0
-        with:
-          swap-size-gb: 12
-
       - name: Export GitHub Actions cache environment variables
         if: ${{ !inputs.upload-artifact }}
         uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
