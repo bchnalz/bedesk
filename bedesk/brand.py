@@ -32,10 +32,12 @@ def edit(rel, pairs, required=True):
     print(f"branded {rel}")
 
 
-server = os.environ.get("BEDESK_SERVER", "").strip()
-key = os.environ.get("BEDESK_KEY", "").strip()
-if not server or not key:
-    sys.exit("brand.py: set the BEDESK_SERVER and BEDESK_KEY repository secrets first")
+# Our server. The key is a public key, so it is safe to keep here; the
+# BEDESK_SERVER / BEDESK_KEY repository secrets override these if set.
+DEFAULT_SERVER = "118.99.125.96"
+DEFAULT_KEY = "s3ERvF0cAnD2QEXwrzl4qMdBMdeNgiDpNfTKohwwDnw="
+server = os.environ.get("BEDESK_SERVER", "").strip() or DEFAULT_SERVER
+key = os.environ.get("BEDESK_KEY", "").strip() or DEFAULT_KEY
 
 # Runtime app name, default server and its public key.
 edit("libs/hbb_common/src/config.rs", [

@@ -15,9 +15,8 @@ BeDesk is a branded build of [RustDesk](https://github.com/rustdesk/rustdesk)
 
 ## Build
 
-1. Repository Settings > Secrets and variables > Actions, add:
-   - `BEDESK_SERVER`: the server's public IP or domain
-   - `BEDESK_KEY`: the contents of `id_ed25519.pub` on the server
+1. The server and key are set in `bedesk/brand.py`. To use another server,
+   change them there or add `BEDESK_SERVER` and `BEDESK_KEY` repository secrets.
 2. Actions > BeDesk Build > Run workflow.
 3. Installers appear under Releases > `bedesk` when the run finishes.
 
