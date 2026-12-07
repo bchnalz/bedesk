@@ -69,6 +69,11 @@ edit("flutter/android/app/src/main/AndroidManifest.xml", [
 ])
 edit("flutter/android/app/src/main/res/values/strings.xml", [("RustDesk", APP)])
 
+# Android app ID (the Kotlin namespace stays; natives live in ffi.FFI).
+edit("flutter/android/app/build.gradle", [
+    ('applicationId "com.carriez.flutter_hbb"', 'applicationId "com.bedesk.app"'),
+])
+
 # UI text in every language: change only the translated value, never the
 # lookup key, so every string is still found.
 ENTRY = re.compile(r'^(\s*\("(?:[^"\\]|\\.)*",\s*)(.*)$')

@@ -9,6 +9,10 @@ on:
         description: "Build only Windows"
         type: boolean
         default: true
+      android-only:
+        description: "Build only Android"
+        type: boolean
+        default: false
 
 jobs:
   run-flutter-nightly-build:
@@ -20,7 +24,8 @@ jobs:
     with:
       upload-artifact: true
       upload-tag: "bedesk"
-      windows-only: ${{ inputs.windows-only }}
+      windows-only: ${{ inputs.windows-only && !inputs.android-only }}
+      android-only: ${{ inputs.android-only }}
 
   rename-release-files:
     # Upstream names every file rustdesk-*; rename them to bedesk-* once all

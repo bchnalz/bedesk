@@ -15,6 +15,9 @@ on:
       windows-only:
         type: boolean
         default: false
+      android-only:
+        type: boolean
+        default: false
 
 # NOTE: F-Droid builder script 'flutter/build_fdroid.sh' reads environment
 # variables from this workflow!
@@ -187,6 +190,7 @@ jobs:
       target_version: Windows10
 
   build-for-windows-flutter:
+    if: ${{ !inputs.android-only }}
     name: ${{ matrix.job.target }}
     needs: [build-RustDeskTempTopMostWindow, generate-bridge]
     runs-on: ${{ matrix.job.os }}
@@ -997,7 +1001,7 @@ jobs:
 
 
   build-for-macOS:
-    if: ${{ !inputs.windows-only }}
+    if: ${{ (!inputs.windows-only) && !inputs.android-only }}
     name: ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
@@ -2064,7 +2068,7 @@ jobs:
             signed-apk/rustdesk-${{ env.VERSION }}-universal${{ env.suffix }}.apk
 
   build-rustdesk-linux:
-    if: ${{ !inputs.windows-only }}
+    if: ${{ (!inputs.windows-only) && !inputs.android-only }}
     needs: [generate-bridge]
     name: build rustdesk linux ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.on }}
@@ -3114,7 +3118,7 @@ jobs:
           path: rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}-sciter.deb
 
   build-appimage:
-    if: ${{ (inputs.upload-artifact) && !inputs.windows-only }}
+    if: ${{ ((inputs.upload-artifact) && !inputs.windows-only) && !inputs.android-only }}
     name: Build appimage ${{ matrix.job.target }}
     needs: [build-rustdesk-linux]
     runs-on: ubuntu-22.04
