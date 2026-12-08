@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Installs the BeDesk device collector on the VPS (HTTPS on port 443).
+# Installs the BeDesk dashboard (live online status) and device collector
+# on the VPS, HTTPS on port 443. Run on the same VPS as the BeDesk server.
 #   curl -fsSL https://raw.githubusercontent.com/bchnalz/bedesk/main/bedesk/collector/setup-collector.sh | bash
 # Prints an UPLOAD key and PIN (for the deploy script) and an ADMIN key
 # (to view the list). Run again with --new-keys to replace the keys.
@@ -29,7 +30,7 @@ chmod 600 "$DIR"/config.json "$DIR"/key.pem
 
 cat > /etc/systemd/system/bedesk-collector.service <<UNIT
 [Unit]
-Description=BeDesk device collector
+Description=BeDesk dashboard and device collector
 After=network-online.target
 Wants=network-online.target
 
@@ -61,10 +62,10 @@ PIN=$(openssl x509 -in "$DIR/cert.pem" -outform der | sha256sum | cut -c1-16)
 IP=$(curl -fsS --max-time 10 https://api.ipify.org || echo SERVER_IP)
 grp() { echo "$1" | sed 's/.\{4\}/& /g'; }
 echo
-echo "=============== BeDesk collector: $(systemctl is-active bedesk-collector) ==============="
+echo "=============== BeDesk dashboard: $(systemctl is-active bedesk-collector) ==============="
 echo "UPLOAD KEY : $(grp "$UP")"
 echo "PIN        : $(grp "$PIN")"
 echo "ADMIN KEY  : $(grp "$AD")"
-echo "Daftar PC  : https://$IP/?key=<ADMIN KEY tanpa spasi>"
+echo "Dashboard  : https://$IP/?key=<ADMIN KEY tanpa spasi>"
 echo "==============================================================="
 echo "Kirim screenshot ini. Simpan ADMIN KEY hanya untuk Anda."
