@@ -370,7 +370,8 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
             }
             selectedTab.value = tab.key;
           },
-          child: Row(children: [
+          child: TekanPiksel(
+              child: Row(children: [
             Container(
               width: 4,
               height: _kTabHeight * 0.7,
@@ -388,7 +389,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
                   fontWeight: FontWeight.w400,
                   fontSize: _kContentFontSize),
             ),
-          ]),
+          ])),
         ),
       );
     });

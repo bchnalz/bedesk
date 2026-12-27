@@ -54,6 +54,7 @@ ThemeData _buat() {
         foregroundColor: Piksel.sun,
         disabledForegroundColor: Piksel.kenop,
         shape: const BentukPiksel(),
+        backgroundBuilder: TekanPiksel.tombol,
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
@@ -69,6 +70,7 @@ ThemeData _buat() {
             fontWeight: FontWeight.w700),
         shape: const BentukPiksel(
             side: BorderSide(color: Piksel.tepi, width: 2)),
+        backgroundBuilder: TekanPiksel.tombol,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -82,6 +84,7 @@ ThemeData _buat() {
             fontWeight: FontWeight.w700),
         side: const BorderSide(color: Piksel.tepi, width: 2),
         shape: const BentukPiksel(),
+        backgroundBuilder: TekanPiksel.tombol,
       ),
     ),
     checkboxTheme: MyTheme.checkboxTheme.copyWith(

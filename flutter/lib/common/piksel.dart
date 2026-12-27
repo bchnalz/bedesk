@@ -1,6 +1,9 @@
 // BeDesk: tampilan piksel yang sekeluarga dengan LOG-ROK. Hanya dipakai di desktop.
 //
 // Berkas ini sengaja tidak mengimpor common.dart, supaya common.dart boleh memakainya.
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'ikon_piksel.dart';
@@ -308,6 +311,91 @@ class _PelukisTombol extends CustomPainter {
       old.warna != warna || old.ditekan != ditekan || old.fokus != fokus;
 }
 
+/// Efek tekan yang selalu terlihat, juga pada klik yang sangat cepat.
+///
+/// InkWell baru melapor sesudah gestur lain mengalah, jadi penekanan dibaca
+/// langsung dari mouse dan ditahan sebentar sesudah tergambar.
+mixin TahanTekan<T extends StatefulWidget> on State<T> {
+  static const lama = Duration(milliseconds: 110);
+
+  bool tekan = false;
+  bool _ditahan = false;
+  bool _tertunda = false;
+  Timer? _timer;
+
+  void turun() {
+    _tertunda = false;
+    if (tekan) return;
+    _ditahan = true;
+    setState(() => tekan = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _timer?.cancel();
+      _timer = Timer(lama, () {
+        _ditahan = false;
+        if (_tertunda) naik();
+      });
+    });
+  }
+
+  void naik() {
+    if (_ditahan) {
+      _tertunda = true;
+      return;
+    }
+    _tertunda = false;
+    if (tekan && mounted) setState(() => tekan = false);
+  }
+
+  Widget bacaTekan({required bool aktif, required Widget child}) => Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (e) {
+          if (aktif && e.buttons & kPrimaryButton != 0) turun();
+        },
+        onPointerUp: (_) => naik(),
+        onPointerCancel: (_) => naik(),
+        child: child,
+      );
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+}
+
+/// Efek tekan untuk tombol bawaan dan menu: isinya turun dan sedikit menggelap.
+class TekanPiksel extends StatefulWidget {
+  final bool aktif;
+  final Widget child;
+
+  const TekanPiksel({super.key, this.aktif = true, required this.child});
+
+  /// Untuk `backgroundBuilder` pada tema tombol.
+  static Widget tombol(
+          BuildContext context, Set<WidgetState> states, Widget? child) =>
+      TekanPiksel(
+          aktif: !states.contains(WidgetState.disabled),
+          child: child ?? const SizedBox.shrink());
+
+  @override
+  State<TekanPiksel> createState() => _TekanPikselState();
+}
+
+class _TekanPikselState extends State<TekanPiksel> with TahanTekan {
+  @override
+  Widget build(BuildContext context) => bacaTekan(
+        aktif: widget.aktif,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+              color: tekan ? const Color(0x33000000) : Colors.transparent),
+          child: Transform.translate(
+              offset: Offset(0, tekan ? 2 : 0), child: widget.child),
+        ),
+      );
+}
+
 enum RagamTombol { biasa, redup, utama, merah }
 
 /// Tombol lencana piksel, sama dengan tombol di LOG-ROK.
@@ -343,9 +431,8 @@ class TombolPiksel extends StatefulWidget {
   State<TombolPiksel> createState() => _TombolPikselState();
 }
 
-class _TombolPikselState extends State<TombolPiksel> {
+class _TombolPikselState extends State<TombolPiksel> with TahanTekan {
   bool _hover = false;
-  bool _tekan = false;
   bool _fokus = false;
 
   @override
@@ -367,7 +454,7 @@ class _TombolPikselState extends State<TombolPiksel> {
         : widget.ragam == RagamTombol.redup
             ? Piksel.soft
             : Colors.white;
-    final ditekan = _tekan && aktif;
+    final ditekan = tekan && aktif;
     final hanyaIkon = widget.label == null;
 
     Widget isi = Row(
@@ -417,13 +504,13 @@ class _TombolPikselState extends State<TombolPiksel> {
         onTap: widget.onTap ?? (widget.onTapDown == null ? null : () {}),
         onTapDown: widget.onTapDown,
         onHover: (v) => setState(() => _hover = v),
-        onHighlightChanged: (v) => setState(() => _tekan = v),
+        onHighlightChanged: (v) => v ? turun() : naik(),
         onFocusChange: (v) => setState(() => _fokus = v),
         hoverColor: Colors.transparent,
         focusColor: Colors.transparent,
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
-        child: isi,
+        child: bacaTekan(aktif: aktif, child: isi),
       ),
     );
     if (!aktif) isi = Opacity(opacity: .5, child: isi);
