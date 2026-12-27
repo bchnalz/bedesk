@@ -64,6 +64,15 @@ RxString get peerSort {
 // list for listener
 RxList<RxString> get obslist => [peerSearchText, peerSort].obs;
 
+/// BeDesk: number of PCs in the open tab, and how many are online.
+final pcCount = Rx<(int, int)>((0, 0));
+
+void _setPcCount(List<Peer> peers) {
+  final hitung = (peers.length, peers.where((p) => p.online).length);
+  // Called while building, so the text below the list changes a moment later.
+  Future.delayed(Duration.zero, () => pcCount.value = hitung);
+}
+
 final peerSearchTextController =
     TextEditingController(text: peerSearchText.value);
 
@@ -187,6 +196,7 @@ class _PeersViewState extends State<_PeersView>
       child: Consumer<Peers>(builder: (context, peers, child) {
         if (peers.peers.isEmpty) {
           gFFI.peerTabModel.setCurrentTabCachedPeers([]);
+          _setPcCount(const []);
           return Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -237,6 +247,7 @@ class _PeersViewState extends State<_PeersView>
             var peers = snapshot.data!;
             if (peers.length > 1000) peers = peers.sublist(0, 1000);
             gFFI.peerTabModel.setCurrentTabCachedPeers(peers);
+            _setPcCount(peers);
             buildOnePeer(Peer peer, bool isPortrait) {
               final visibilityChild = VisibilityDetector(
                 key: ValueKey(_cardId(peer.id)),
@@ -251,7 +262,8 @@ class _PeersViewState extends State<_PeersView>
               // and the peers change event will trigger _buildPeersView().
               return !isPortrait
                   ? Obx(() => peerCardUiType.value == PeerUiType.list
-                      ? Container(height: 45, child: visibilityChild)
+                      ? Container(
+                          height: isDesktop ? 46 : 45, child: visibilityChild)
                       : peerCardUiType.value == PeerUiType.grid
                           ? SizedBox(
                               width: 220, height: 140, child: visibilityChild)
@@ -276,6 +288,9 @@ class _PeersViewState extends State<_PeersView>
                         controller: _scrollController,
                         itemCount: peers.length,
                         itemBuilder: (BuildContext context, int index) {
+                          if (isDesktop) {
+                            return buildOnePeer(peers[index], false);
+                          }
                           return buildOnePeer(peers[index], false).marginOnly(
                               right: space,
                               top: index == 0 ? 0 : space / 2,

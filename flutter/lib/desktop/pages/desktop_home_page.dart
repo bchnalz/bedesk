@@ -2,16 +2,14 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 
-import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
-import 'package:flutter_hbb/common/widgets/animated_rotation_widget.dart';
+import 'package:flutter_hbb/common/piksel.dart';
 import 'package:flutter_hbb/common/widgets/custom_password.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
-import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
@@ -23,7 +21,6 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:window_size/window_size.dart' as window_size;
-import '../widgets/button.dart';
 
 class DesktopHomePage extends StatefulWidget {
   const DesktopHomePage({Key? key}) : super(key: key);
@@ -59,15 +56,254 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Widget build(BuildContext context) {
     super.build(context);
     final isIncomingOnly = bind.isIncomingOnly();
+    if (isIncomingOnly) return _buildBlock(child: buildLeftPane(context));
     return _buildBlock(
-        child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      child: ColoredBox(
+        color: Piksel.bg,
+        child: LayoutBuilder(builder: (context, constraints) {
+          final sempit = constraints.maxWidth < 900;
+          final celah = sempit ? 8.0 : 12.0;
+          return Padding(
+            padding: EdgeInsets.all(celah),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: sempit ? 226 : 264,
+                  child: bind.isOutgoingOnly()
+                      ? buildLeftPane(context)
+                      : buildPixelPane(context, sempit),
+                ),
+                SizedBox(width: celah),
+                const Expanded(child: ConnectionPage()),
+              ],
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  /// BeDesk: this PC's ID and password, with the app's name at the bottom.
+  Widget buildPixelPane(BuildContext context, bool sempit) {
+    return ChangeNotifierProvider.value(
+      value: gFFI.serverModel,
+      child: PanelPiksel(
+        padding: EdgeInsets.symmetric(
+            horizontal: sempit ? 10 : 14, vertical: sempit ? 12 : 14),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                controller: _leftPaneScrollController,
+                child: Column(
+                  key: _childKey,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    buildPresetPasswordWarning(),
+                    _buildPcIni(),
+                    const SizedBox(height: 12),
+                    Text(
+                      translate("desk_tip"),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 15, height: 1.3, color: Piksel.soft),
+                    ),
+                    _buildIdPiksel(sempit),
+                    Consumer<ServerModel>(
+                        builder: (context, model, _) =>
+                            _buildSandiPiksel(model)),
+                    Obx(() => buildHelpCards(stateGlobal.updateUrl.value)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            _buildMerek(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPcIni() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        buildLeftPane(context),
-        if (!isIncomingOnly) const VerticalDivider(width: 1),
-        if (!isIncomingOnly) Expanded(child: buildRightPane(context)),
+        const PcPiksel(online: true, width: 48),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                translate("Your Desktop"),
+                style: const TextStyle(
+                    fontSize: 17,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    shadows: Piksel.bayangan),
+              ),
+              const SizedBox(height: 2),
+              const OnlineStatusWidget(),
+            ],
+          ),
+        ),
       ],
-    ));
+    );
+  }
+
+  Widget _buildJudulKecil(String teks) => Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 4),
+        child: Text(teks,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                fontSize: 14, height: 1.25, color: Piksel.soft)),
+      );
+
+  void _salin(String teks) {
+    if (teks.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: teks));
+    showToast(translate("Copied"));
+  }
+
+  /// The value in its sunken field. Shrinks rather than cuts a long ID.
+  Widget _buildNilai(TextEditingController controller,
+      {required double height, required TextStyle style, bool salin = true}) {
+    return GestureDetector(
+      onDoubleTap: salin ? () => _salin(controller.text) : null,
+      child: CekungPiksel(
+        height: height,
+        child: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (_, value, __) => FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value.text, maxLines: 1, style: style),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIdPiksel(bool sempit) {
+    final model = gFFI.serverModel;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildJudulKecil(translate("ID")),
+        _buildNilai(
+          model.serverId,
+          height: 54,
+          style: TextStyle(
+            fontFamily: Piksel.huruf,
+            fontSize: sempit ? 26 : 30,
+            height: 1.2,
+            fontWeight: FontWeight.w800,
+            letterSpacing: .6,
+            color: Piksel.sun,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            shadows: Piksel.bayangan,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TombolPiksel(
+          label: translate("Copy ID"),
+          ikon: 'salin',
+          onTap: () => _salin(model.serverId.text),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSandiPiksel(ServerModel model) {
+    final showOneTime = model.approveMode != 'click' &&
+        model.verificationMethod != kUsePermanentPassword;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildJudulKecil(translate("One-time Password")),
+        _buildNilai(
+          model.serverPasswd,
+          height: 44,
+          salin: showOneTime,
+          style: const TextStyle(
+            fontFamily: Piksel.huruf,
+            fontSize: 22,
+            height: 1.2,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.8,
+            color: Piksel.ink,
+            shadows: Piksel.bayangan,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: TombolPiksel(
+                label: translate("Copy"),
+                ikon: 'salin',
+                onTap: showOneTime
+                    ? () => _salin(model.serverPasswd.text)
+                    : null,
+              ),
+            ),
+            if (showOneTime) ...[
+              const SizedBox(width: 4),
+              TombolPiksel(
+                ikon: 'ulang',
+                tooltip: translate('Refresh Password'),
+                onTap: () => bind.mainUpdateTemporaryPassword(),
+              ),
+            ],
+            if (!bind.isDisableSettings()) ...[
+              const SizedBox(width: 4),
+              TombolPiksel(
+                ikon: 'ubah',
+                tooltip: translate('Change Password'),
+                onTap: () =>
+                    DesktopSettingPage.switch2page(SettingsTabKey.safety),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  final _versi = bind.mainGetVersion();
+
+  Widget _buildMerek() {
+    const redup = TextStyle(fontSize: 14, height: 1.35, color: Piksel.soft);
+    return Column(
+      children: [
+        Image.asset('assets/bedesk_logo.png',
+            width: 132,
+            height: 36,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.none,
+            semanticLabel: 'BeDesk'),
+        const SizedBox(height: 6),
+        FutureBuilder<String>(
+          future: _versi,
+          builder: (_, data) => Text(
+            '${translate("Version")} ${data.data ?? ''}',
+            style: const TextStyle(
+                fontSize: 16, height: 1.25, fontWeight: FontWeight.w700),
+          ),
+        ),
+        const SizedBox(height: 3),
+        const Text('Developed by End User Support IT\nRSUD RTN 2026',
+            textAlign: TextAlign.center, style: redup),
+        const SizedBox(height: 4),
+        // AGPL-3.0: the origin and the licence stay visible. "RustDesk" is
+        // outside translate(), which would replace it with the app's name.
+        Text('${translate("based_on_tip")} RustDesk, ${translate("agpl_tip")}',
+            textAlign: TextAlign.center,
+            style: redup.copyWith(fontSize: 13)),
+      ],
+    );
   }
 
   Widget _buildBlock({required Widget child}) {
@@ -90,8 +326,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         child: loadLogo(),
       ),
       buildTip(context),
-      if (!isOutgoingOnly) buildIDBoard(context),
-      if (!isOutgoingOnly) buildPasswordBoard(context),
+      if (!isOutgoingOnly) _buildIdPiksel(true),
+      if (!isOutgoingOnly)
+        Consumer<ServerModel>(
+            builder: (context, model, _) => _buildSandiPiksel(model)),
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
@@ -174,214 +412,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               )
           ],
         ),
-      ),
-    );
-  }
-
-  buildRightPane(BuildContext context) {
-    return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: ConnectionPage(),
-    );
-  }
-
-  buildIDBoard(BuildContext context) {
-    final model = gFFI.serverModel;
-    return Container(
-      margin: const EdgeInsets.only(left: 20, right: 11),
-      height: 57,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Container(
-            width: 2,
-            decoration: const BoxDecoration(color: MyTheme.accent),
-          ).marginOnly(top: 5),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(left: 7),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    height: 25,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          translate("ID"),
-                          style: TextStyle(
-                              fontSize: 14,
-                              color: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.color
-                                  ?.withOpacity(0.5)),
-                        ).marginOnly(top: 5),
-                        buildPopupMenu(context)
-                      ],
-                    ),
-                  ),
-                  Flexible(
-                    child: GestureDetector(
-                      onDoubleTap: () {
-                        Clipboard.setData(
-                            ClipboardData(text: model.serverId.text));
-                        showToast(translate("Copied"));
-                      },
-                      child: TextFormField(
-                        controller: model.serverId,
-                        readOnly: true,
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          contentPadding: EdgeInsets.only(top: 10, bottom: 10),
-                        ),
-                        style: TextStyle(
-                          fontSize: 22,
-                        ),
-                      ).workaroundFreezeLinuxMint(),
-                    ),
-                  )
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget buildPopupMenu(BuildContext context) {
-    final textColor = Theme.of(context).textTheme.titleLarge?.color;
-    RxBool hover = false.obs;
-    return InkWell(
-      onTap: DesktopTabPage.onAddSetting,
-      child: Tooltip(
-        message: translate('Settings'),
-        child: Obx(
-          () => CircleAvatar(
-            radius: 15,
-            backgroundColor: hover.value
-                ? Theme.of(context).scaffoldBackgroundColor
-                : Theme.of(context).colorScheme.background,
-            child: Icon(
-              Icons.more_vert_outlined,
-              size: 20,
-              color: hover.value ? textColor : textColor?.withOpacity(0.5),
-            ),
-          ),
-        ),
-      ),
-      onHover: (value) => hover.value = value,
-    );
-  }
-
-  buildPasswordBoard(BuildContext context) {
-    return ChangeNotifierProvider.value(
-        value: gFFI.serverModel,
-        child: Consumer<ServerModel>(
-          builder: (context, model, child) {
-            return buildPasswordBoard2(context, model);
-          },
-        ));
-  }
-
-  buildPasswordBoard2(BuildContext context, ServerModel model) {
-    RxBool refreshHover = false.obs;
-    RxBool editHover = false.obs;
-    final textColor = Theme.of(context).textTheme.titleLarge?.color;
-    final showOneTime = model.approveMode != 'click' &&
-        model.verificationMethod != kUsePermanentPassword;
-    return Container(
-      margin: EdgeInsets.only(left: 20.0, right: 16, top: 13, bottom: 13),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Container(
-            width: 2,
-            height: 52,
-            decoration: BoxDecoration(color: MyTheme.accent),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(left: 7),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AutoSizeText(
-                    translate("One-time Password"),
-                    style: TextStyle(
-                        fontSize: 14, color: textColor?.withOpacity(0.5)),
-                    maxLines: 1,
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onDoubleTap: () {
-                            if (showOneTime) {
-                              Clipboard.setData(
-                                  ClipboardData(text: model.serverPasswd.text));
-                              showToast(translate("Copied"));
-                            }
-                          },
-                          child: TextFormField(
-                            controller: model.serverPasswd,
-                            readOnly: true,
-                            decoration: InputDecoration(
-                              border: InputBorder.none,
-                              contentPadding:
-                                  EdgeInsets.only(top: 14, bottom: 10),
-                            ),
-                            style: TextStyle(fontSize: 15),
-                          ).workaroundFreezeLinuxMint(),
-                        ),
-                      ),
-                      if (showOneTime)
-                        AnimatedRotationWidget(
-                          onPressed: () => bind.mainUpdateTemporaryPassword(),
-                          child: Tooltip(
-                            message: translate('Refresh Password'),
-                            child: Obx(() => RotatedBox(
-                                quarterTurns: 2,
-                                child: Icon(
-                                  Icons.refresh,
-                                  color: refreshHover.value
-                                      ? textColor
-                                      : Color(0xFFDDDDDD),
-                                  size: 22,
-                                ))),
-                          ),
-                          onHover: (value) => refreshHover.value = value,
-                        ).marginOnly(right: 8, top: 4),
-                      if (!bind.isDisableSettings())
-                        InkWell(
-                          child: Tooltip(
-                            message: translate('Change Password'),
-                            child: Obx(
-                              () => Icon(
-                                Icons.edit,
-                                color: editHover.value
-                                    ? textColor
-                                    : Color(0xFFDDDDDD),
-                                size: 22,
-                              ).marginOnly(right: 8, top: 4),
-                            ),
-                          ),
-                          onTap: () => DesktopSettingPage.switch2page(
-                              SettingsTabKey.safety),
-                          onHover: (value) => editHover.value = value,
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -624,16 +654,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           margin: EdgeInsets.fromLTRB(
               0, marginTop, 0, bind.isIncomingOnly() ? marginTop : 0),
           child: Container(
-              decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  Color.fromARGB(255, 226, 66, 188),
-                  Color.fromARGB(255, 244, 114, 124),
-                ],
-              )),
-              padding: EdgeInsets.all(20),
+              decoration: const ShapeDecoration(
+                  color: Piksel.pan2,
+                  shape: BentukPiksel(
+                      side: BorderSide(color: Piksel.gold, width: 2))),
+              padding: const EdgeInsets.all(12),
               child: Column(
                   mainAxisAlignment: MainAxisAlignment.start,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -657,25 +682,20 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                                 height: 1.5,
                                 color: Colors.white,
                                 fontWeight: FontWeight.normal,
-                                fontSize: 13),
-                          ).marginOnly(bottom: 20)
+                                fontSize: 14),
+                          ).marginOnly(bottom: 10)
                       ] +
                       (btnText.isNotEmpty
                           ? <Widget>[
                               Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    FixedWidthButton(
-                                      width: 150,
-                                      padding: 8,
-                                      isOutline: true,
-                                      text: translate(btnText),
-                                      textColor: Colors.white,
-                                      borderColor: Colors.white,
-                                      textSize: 20,
-                                      radius: 10,
+                                    Flexible(
+                                        child: TombolPiksel(
+                                      label: translate(btnText),
+                                      ragam: RagamTombol.utama,
                                       onTap: onPressed,
-                                    )
+                                    ))
                                   ])
                             ]
                           : <Widget>[]) +

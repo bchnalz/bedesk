@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_hbb/common/piksel.dart';
 import 'package:flutter_hbb/common/widgets/address_book.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/common/widgets/my_group.dart';
@@ -77,7 +78,9 @@ class _PeerTabPageState extends State<PeerTabPage>
   }
 
   void _loadLocalOptions() {
-    final uiType = bind.getLocalFlutterOption(k: kOptionPeerCardUiType);
+    // BeDesk: desktop always shows rows.
+    if (isDesktop) peerCardUiType.value = PeerUiType.list;
+    final uiType = isDesktop ? '' : bind.getLocalFlutterOption(k: kOptionPeerCardUiType);
     if (uiType != '') {
       peerCardUiType.value = int.parse(uiType) == 0
           ? PeerUiType.grid
@@ -106,6 +109,26 @@ class _PeerTabPageState extends State<PeerTabPage>
       return model.multiSelectionMode ? createMultiSelectionBar(model) : widget;
     }
 
+    if (isDesktop) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: selectionWrap(Row(children: [
+              Expanded(
+                  child: visibleContextMenuListener(
+                      _createPixelSwitchBar(context))),
+              ..._landscapeRightActions(context),
+            ])),
+          ),
+          _createPeersView(),
+          _buildPeerCount(model),
+        ],
+      );
+    }
+
     return Column(
       textBaseline: TextBaseline.ideographic,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,6 +155,53 @@ class _PeerTabPageState extends State<PeerTabPage>
             ).paddingOnly(right: stateGlobal.isPortrait.isTrue ? 0 : 12)),
         _createPeersView(),
       ],
+    );
+  }
+
+  /// BeDesk: the number of PCs in the open tab. The list is rebuilt outside
+  /// this widget, so the count follows the list's own notifier.
+  Widget _buildPeerCount(PeerTabModel model) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: Piksel.line, width: 2))),
+      child: Obx(() => Text(
+            '${pcCount.value.$1} PC, ${pcCount.value.$2} online',
+            style: const TextStyle(
+                fontSize: 14, height: 1.25, color: Piksel.soft),
+          )),
+    );
+  }
+
+  Widget _createPixelSwitchBar(BuildContext context) {
+    final model = Provider.of<PeerTabModel>(context);
+    // "Accessible devices" needs an account; without one it is always empty.
+    final tabs = model.visibleEnabledOrderedIndexs
+        .where((t) =>
+            t != PeerTabIndex.group.index ||
+            t == model.currentTab ||
+            gFFI.userModel.isLogin)
+        .toList();
+    return ListView(
+      scrollDirection: Axis.horizontal,
+      children: tabs
+          .map((t) => Center(
+                child: TombolPiksel(
+                  label: model.tabTooltip(t),
+                  ragam: RagamTombol.redup,
+                  terpilih: model.currentTab == t,
+                  height: 30,
+                  padding: 9,
+                  onTap: isOptionFixed(kOptionPeerTabIndex)
+                      ? null
+                      : () async {
+                          await handleTabSelection(t);
+                          await bind.setLocalFlutterOption(
+                              k: kOptionPeerTabIndex, v: t.toString());
+                        },
+                ).marginOnly(right: 4),
+              ))
+          .toList(),
     );
   }
 
@@ -204,9 +274,9 @@ class _PeerTabPageState extends State<PeerTabPage>
         child = entries[0].widget;
       }
     }
+    if (isDesktop) return Expanded(child: child);
     return Expanded(
-        child: child.marginSymmetric(
-            vertical: (isDesktop || isWebDesktop) ? 12.0 : 6.0));
+        child: child.marginSymmetric(vertical: isWebDesktop ? 12.0 : 6.0));
   }
 
   Widget _createRefresh(
@@ -575,7 +645,7 @@ class _PeerTabPageState extends State<PeerTabPage>
   List<Widget> _landscapeRightActions(BuildContext context) {
     final model = Provider.of<PeerTabModel>(context);
     return [
-      const PeerSearchBar().marginOnly(right: 13),
+      if (!isDesktop) const PeerSearchBar().marginOnly(right: 13),
       _createRefresh(
           index: PeerTabIndex.ab, loading: gFFI.abModel.currentAbLoading),
       _createRefresh(
@@ -584,7 +654,7 @@ class _PeerTabPageState extends State<PeerTabPage>
         offstage: model.currentTabCachedPeers.isEmpty,
         child: _createMultiSelection(),
       ),
-      _createPeerViewTypeSwitch(context),
+      if (!isDesktop) _createPeerViewTypeSwitch(context),
       Offstage(
         offstage: model.currentTab == PeerTabIndex.recent.index,
         child: PeerSortDropdown(),
@@ -597,6 +667,7 @@ class _PeerTabPageState extends State<PeerTabPage>
         offstage: model.currentTab != PeerTabIndex.ab.index,
         child: _toggleTags(),
       ),
+      if (isDesktop) const PixelSearchBar().marginOnly(left: 4),
     ];
   }
 
@@ -681,6 +752,82 @@ class _PeerTabPageState extends State<PeerTabPage>
       actions.addAll(dynamicActions);
     }
     return actions;
+  }
+}
+
+/// BeDesk: the search field is always open on desktop.
+class PixelSearchBar extends StatefulWidget {
+  const PixelSearchBar({super.key});
+
+  @override
+  State<PixelSearchBar> createState() => _PixelSearchBarState();
+}
+
+class _PixelSearchBarState extends State<PixelSearchBar> {
+  final _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_onFocus);
+  }
+
+  void _onFocus() => setState(() {});
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_onFocus);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lebar = MediaQuery.of(context).size.width < 900 ? 112.0 : 158.0;
+    return SizedBox(
+      width: lebar,
+      child: CekungPiksel(
+        height: 30,
+        fokus: _focusNode.hasFocus,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(children: [
+          const IkonPiksel('cari'),
+          const SizedBox(width: 7),
+          Expanded(
+            child: TextField(
+              controller: peerSearchTextController,
+              focusNode: _focusNode,
+              maxLines: 1,
+              onChanged: (v) => peerSearchText.value = v,
+              style: const TextStyle(fontSize: 15, height: 1.2),
+              decoration: InputDecoration(
+                filled: false,
+                isDense: true,
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+                hintText: translate('Search'),
+                hintStyle: const TextStyle(color: Piksel.soft),
+              ),
+            ).workaroundFreezeLinuxMint(),
+          ),
+          Obx(() => peerSearchText.value.isEmpty
+              ? const SizedBox.shrink()
+              : InkWell(
+                  onTap: () {
+                    peerSearchTextController.clear();
+                    peerSearchText.value = '';
+                  },
+                  child: Tooltip(
+                    message: translate('Close'),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: IkonPiksel('tutup', size: 9),
+                    ),
+                  ),
+                )),
+        ]),
+      ),
+    );
   }
 }
 

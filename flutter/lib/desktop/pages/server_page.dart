@@ -17,6 +17,8 @@ import 'package:window_manager/window_manager.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../common.dart';
+import '../../common/formatter/id_formatter.dart';
+import '../../common/piksel.dart';
 import '../../common/widgets/chat_page.dart';
 import '../../models/file_model.dart';
 import '../../models/platform_model.dart';
@@ -198,10 +200,16 @@ class ConnectionManagerState extends State<ConnectionManager>
             onPointerDown: pointerHandler,
             onPointerMove: pointerHandler,
             child: DesktopTab(
+              // BeDesk: with one connection "Disconnect" closes the window; the
+              // X stays for closing several at once.
+              mainBar: serverModel.clients.length > 1
+                  ? null
+                  : _buildNamaAplikasi(),
+              mainBarHeight: 40,
               showTitle: false,
               showMaximize: false,
               showMinimize: true,
-              showClose: true,
+              showClose: serverModel.clients.length > 1,
               onWindowCloseButton: handleWindowCloseButton,
               controller: serverModel.tabController,
               selectedBorderColor: MyTheme.accent,
@@ -266,15 +274,22 @@ class ConnectionManagerState extends State<ConnectionManager>
                                     mask: false,
                                   ))),
                   ]);
-                  return Container(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    child: row,
-                  );
+                  return Container(color: Piksel.bg, child: row);
                 },
               ),
             ),
           );
   }
+
+  Widget _buildNamaAplikasi() => Align(
+        alignment: Alignment.centerLeft,
+        child: Text(bind.mainGetAppNameSync(),
+                style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    shadows: Piksel.bayangan))
+            .marginOnly(left: 12),
+      );
 
   Widget buildSidePage() {
     final selected = gFFI.serverModel.tabController.state.value.selected;
@@ -299,7 +314,7 @@ class ConnectionManagerState extends State<ConnectionManager>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const _AppIcon(),
+          _buildNamaAplikasi(),
           Expanded(
             child: GestureDetector(
               onPanStart: (d) {
@@ -362,39 +377,31 @@ class ConnectionManagerState extends State<ConnectionManager>
 
 Widget buildConnectionCard(Client client) {
   return Consumer<ServerModel>(
-    builder: (context, value, child) => Column(
-      mainAxisAlignment: MainAxisAlignment.start,
-      crossAxisAlignment: CrossAxisAlignment.start,
+    builder: (context, value, child) => Padding(
       key: ValueKey(client.id),
-      children: [
-        _CmHeader(client: client),
-        client.type_() == ClientType.file ||
-                client.type_() == ClientType.portForward ||
-                client.type_() == ClientType.terminal ||
-                client.disconnected
-            ? Offstage()
-            : _PrivilegeBoard(client: client),
-        Expanded(
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: _CmControlPanel(client: client),
-          ),
-        )
-      ],
-    ).paddingSymmetric(vertical: 4.0, horizontal: 8.0),
+      padding: const EdgeInsets.all(8),
+      child: PanelPiksel(
+        bingkai: Piksel.gold,
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _CmHeader(client: client),
+            Expanded(
+              child: client.type_() == ClientType.file ||
+                      client.type_() == ClientType.portForward ||
+                      client.type_() == ClientType.terminal ||
+                      client.disconnected
+                  ? const SizedBox()
+                  : _PrivilegeBoard(client: client),
+            ),
+            const SizedBox(height: 8),
+            _CmControlPanel(client: client),
+          ],
+        ),
+      ),
+    ),
   );
-}
-
-class _AppIcon extends StatelessWidget {
-  const _AppIcon({Key? key}) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: EdgeInsets.symmetric(horizontal: 4.0),
-      child: loadIcon(30),
-    );
-  }
 }
 
 class _CloseButton extends StatelessWidget {
@@ -455,162 +462,80 @@ class _CmHeaderState extends State<_CmHeader>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10.0),
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [
-            Color(0xff00bfe1),
-            Color(0xff0071ff),
-          ],
+    final jenis = client.portForward.isNotEmpty
+        ? "Port Forward: ${client.portForward}"
+        : switch (client.type_()) {
+            ClientType.terminal => translate("Terminal"),
+            ClientType.file => translate("Transfer file"),
+            ClientType.camera => translate("View camera"),
+            _ => '',
+          };
+    final diremote = client.authorized && !client.disconnected;
+    final status = !client.authorized
+        ? "${translate("Request access to your device")}..."
+        : client.disconnected
+            ? translate("Disconnected")
+            : translate("being_controlled_tip");
+    final tinta = diremote ? Piksel.tintaRemote : Piksel.sun;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          client.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+              fontSize: 19,
+              height: 1.2,
+              fontWeight: FontWeight.w700,
+              shadows: Piksel.bayangan),
         ),
-      ),
-      margin: EdgeInsets.symmetric(horizontal: 5.0, vertical: 10.0),
-      padding: EdgeInsets.only(
-        top: 10.0,
-        bottom: 10.0,
-        left: 10.0,
-        right: 5.0,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildClientAvatar().marginOnly(right: 10.0),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FittedBox(
-                    child: Text(
-                  client.name,
+        Text(
+          [formatID(client.peerId), jenis]
+              .where((e) => e.isNotEmpty)
+              .join('  '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+              fontSize: 15, height: 1.3, color: Piksel.soft),
+        ),
+        const SizedBox(height: 10),
+        // The person at this PC must always see that it is being controlled.
+        Container(
+          constraints: const BoxConstraints(minHeight: 38),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: ShapeDecoration(
+              color: diremote ? Piksel.latarRemote : Piksel.bg,
+              shape: const BentukPiksel()),
+          child: Row(children: [
+            LampuPiksel(
+                color: diremote ? Piksel.lampu : Piksel.lampuKuning),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(status,
                   style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  maxLines: 1,
-                )),
-                FittedBox(
-                  child: Text(
-                    "(${client.peerId})",
-                    style: TextStyle(color: Colors.white, fontSize: 14),
-                  ),
-                ),
-                if (client.type_() == ClientType.terminal)
-                  FittedBox(
-                    child: Text(
-                      translate("Terminal"),
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ),
-                if (client.type_() == ClientType.file)
-                  FittedBox(
-                    child: Text(
-                      translate("Transfer file"),
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ),
-                if (client.type_() == ClientType.camera)
-                  FittedBox(
-                    child: Text(
-                      translate("View camera"),
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ),
-                if (client.portForward.isNotEmpty)
-                  FittedBox(
-                    child: Text(
-                      "Port Forward: ${client.portForward}",
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ),
-                SizedBox(height: 10.0),
-                FittedBox(
-                    child: Row(
-                  children: [
-                    Text(
-                      client.authorized
-                          ? client.disconnected
-                              ? translate("Disconnected")
-                              : translate("Connected")
-                          : "${translate("Request access to your device")}...",
-                      style: TextStyle(color: Colors.white),
-                    ).marginOnly(right: 8.0),
-                    if (client.authorized)
-                      Obx(
-                        () => Text(
-                          formatDurationToTime(
-                            Duration(seconds: _time.value),
-                          ),
-                          style: TextStyle(color: Colors.white),
-                        ),
-                      )
-                  ],
-                ))
-              ],
+                      height: 1.2,
+                      fontWeight: FontWeight.w700,
+                      color: tinta)),
             ),
-          ),
-          Offstage(
-            offstage: !client.authorized ||
-                (client.type_() != ClientType.remote &&
-                    client.type_() != ClientType.file &&
-                    client.type_() != ClientType.camera),
-            child: IconButton(
-              onPressed: () => checkClickTime(client.id, () {
-                if (client.type_() == ClientType.file) {
-                  gFFI.chatModel.toggleCMFilePage();
-                } else {
-                  gFFI.chatModel
-                      .toggleCMChatPage(MessageKey(client.peerId, client.id));
-                }
-              }),
-              icon: SvgPicture.asset(client.type_() == ClientType.file
-                  ? 'assets/file_transfer.svg'
-                  : 'assets/chat2.svg'),
-              splashRadius: kDesktopIconButtonSplashRadius,
-            ),
-          )
-        ],
-      ),
+            if (client.authorized)
+              Obx(() => Text(
+                    formatDurationToTime(Duration(seconds: _time.value)),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: tinta,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  )),
+          ]),
+        ),
+        const SizedBox(height: 6),
+      ],
     );
   }
 
   @override
   bool get wantKeepAlive => true;
-
-  Widget _buildClientAvatar() {
-    return buildAvatarWidget(
-          avatar: client.avatar,
-          size: 70,
-          borderRadius: 15,
-          fallback: _buildInitialAvatar(),
-        ) ??
-        _buildInitialAvatar();
-  }
-
-  Widget _buildInitialAvatar() {
-    return Container(
-      width: 70,
-      height: 70,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: str2color(client.name),
-        borderRadius: BorderRadius.circular(15.0),
-      ),
-      child: Text(
-        client.name.isNotEmpty ? client.name[0] : '?',
-        style: TextStyle(
-          fontWeight: FontWeight.bold,
-          color: Colors.white,
-          fontSize: 55,
-        ),
-      ),
-    );
-  }
 }
 
 class _PrivilegeBoard extends StatefulWidget {
@@ -624,36 +549,42 @@ class _PrivilegeBoard extends StatefulWidget {
 
 class _PrivilegeBoardState extends State<_PrivilegeBoard> {
   late final client = widget.client;
-  Widget buildPermissionIcon(bool enabled, IconData iconData,
-      Function(bool)? onTap, String tooltipText,
+  Widget buildPermissionIcon(bool enabled, String ikon,
+      Function(bool)? onTap, String label,
       {required bool canModify}) {
-    return Tooltip(
-      message: "$tooltipText: ${enabled ? "ON" : "OFF"}",
-      waitDuration: Duration.zero,
-      child: Container(
-        decoration: BoxDecoration(
-          color: enabled
-              ? (canModify ? MyTheme.accent : MyTheme.accent.withOpacity(0.6))
-              : Colors.grey[700],
-          borderRadius: BorderRadius.circular(10.0),
-        ),
-        padding: EdgeInsets.all(8.0),
-        child: InkWell(
-          onTap: canModify
-              ? () =>
-                  checkClickTime(widget.client.id, () => onTap?.call(!enabled))
-              : null,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              Expanded(
-                child: Icon(
-                  iconData,
-                  color: Colors.white,
+    return Semantics(
+      toggled: enabled,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: canModify
+            ? () =>
+                checkClickTime(widget.client.id, () => onTap?.call(!enabled))
+            : null,
+        child: Container(
+          height: 34,
+          decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: Piksel.line))),
+          child: Row(children: [
+            IkonPiksel(ikon),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Tooltip(
+                message: label,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      height: 1.2, fontWeight: FontWeight.w600),
                 ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            Opacity(
+                opacity: canModify ? 1 : .6,
+                child: SaklarPiksel(nyala: enabled)),
+          ]),
         ),
       ),
     );
@@ -661,47 +592,16 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
 
   @override
   Widget build(BuildContext context) {
-    final crossAxisCount = 4;
-    final spacing = 10.0;
     final canModifyPermission =
         bind.mainGetBuildinOption(key: kOptionEnablePermChangeInAcceptWindow) !=
             'N';
-    return Container(
-      width: double.infinity,
-      height: 160.0,
-      margin: EdgeInsets.all(5.0),
-      padding: EdgeInsets.all(5.0),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10.0),
-        color: Theme.of(context).colorScheme.background,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.2),
-            spreadRadius: 1,
-            blurRadius: 1,
-            offset: Offset(0, 1.5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Text(
-            translate("Permissions"),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            textAlign: TextAlign.center,
-          ).marginOnly(left: 4.0, bottom: 8.0),
-          Expanded(
-            child: GridView.count(
-              crossAxisCount: crossAxisCount,
-              padding: EdgeInsets.symmetric(horizontal: spacing),
-              mainAxisSpacing: spacing,
-              crossAxisSpacing: spacing,
+    return ListView(
+              padding: EdgeInsets.zero,
               children: client.type_() == ClientType.camera
                   ? [
                       buildPermissionIcon(
                         client.audio,
-                        Icons.volume_up_rounded,
+                        'suara',
                         (enabled) {
                           bind.cmSwitchPermission(
                               connId: client.id,
@@ -711,12 +611,12 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                             client.audio = enabled;
                           });
                         },
-                        translate('Enable audio'),
+                        translate('perm_audio_tip'),
                         canModify: canModifyPermission,
                       ),
                       buildPermissionIcon(
                         client.recording,
-                        Icons.videocam_rounded,
+                        'rekam',
                         (enabled) {
                           bind.cmSwitchPermission(
                               connId: client.id,
@@ -726,14 +626,14 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                             client.recording = enabled;
                           });
                         },
-                        translate('Enable recording session'),
+                        translate('perm_recording_tip'),
                         canModify: canModifyPermission,
                       ),
                     ]
                   : [
                       buildPermissionIcon(
                         client.keyboard,
-                        Icons.keyboard,
+                        'mouse',
                         (enabled) {
                           bind.cmSwitchPermission(
                               connId: client.id,
@@ -743,12 +643,12 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                             client.keyboard = enabled;
                           });
                         },
-                        translate('Enable keyboard/mouse'),
+                        translate('perm_keyboard_tip'),
                         canModify: canModifyPermission,
                       ),
                       buildPermissionIcon(
                         client.clipboard,
-                        Icons.assignment_rounded,
+                        'klip',
                         (enabled) {
                           bind.cmSwitchPermission(
                               connId: client.id,
@@ -758,12 +658,12 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                             client.clipboard = enabled;
                           });
                         },
-                        translate('Enable clipboard'),
+                        translate('perm_clipboard_tip'),
                         canModify: canModifyPermission,
                       ),
                       buildPermissionIcon(
                         client.audio,
-                        Icons.volume_up_rounded,
+                        'suara',
                         (enabled) {
                           bind.cmSwitchPermission(
                               connId: client.id,
@@ -773,12 +673,12 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                             client.audio = enabled;
                           });
                         },
-                        translate('Enable audio'),
+                        translate('perm_audio_tip'),
                         canModify: canModifyPermission,
                       ),
                       buildPermissionIcon(
                         client.file,
-                        Icons.upload_file_rounded,
+                        'berkas',
                         (enabled) {
                           bind.cmSwitchPermission(
                               connId: client.id,
@@ -788,12 +688,12 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                             client.file = enabled;
                           });
                         },
-                        translate('Enable file copy and paste'),
+                        translate('perm_file_tip'),
                         canModify: canModifyPermission,
                       ),
                       buildPermissionIcon(
                         client.restart,
-                        Icons.restart_alt_rounded,
+                        'nyalakan',
                         (enabled) {
                           bind.cmSwitchPermission(
                               connId: client.id,
@@ -803,12 +703,12 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                             client.restart = enabled;
                           });
                         },
-                        translate('Enable remote restart'),
+                        translate('perm_restart_tip'),
                         canModify: canModifyPermission,
                       ),
                       buildPermissionIcon(
                         client.recording,
-                        Icons.videocam_rounded,
+                        'rekam',
                         (enabled) {
                           bind.cmSwitchPermission(
                               connId: client.id,
@@ -818,14 +718,14 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                             client.recording = enabled;
                           });
                         },
-                        translate('Enable recording session'),
+                        translate('perm_recording_tip'),
                         canModify: canModifyPermission,
                       ),
                       // only windows support block input
                       if (isWindows)
                         buildPermissionIcon(
                           client.blockInput,
-                          Icons.block,
+                          'kunci',
                           (enabled) {
                             bind.cmSwitchPermission(
                                 connId: client.id,
@@ -835,13 +735,13 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                               client.blockInput = enabled;
                             });
                           },
-                          translate('Enable blocking user input'),
+                          translate('perm_block_input_tip'),
                           canModify: canModifyPermission,
                         ),
                       if (bind.mainSupportedPrivacyModeImpls() != '[]')
                         buildPermissionIcon(
                           client.privacyMode,
-                          Icons.visibility_off,
+                          'mata',
                           (enabled) {
                             bind.cmSwitchPermission(
                                 connId: client.id,
@@ -851,19 +751,13 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                               client.privacyMode = enabled;
                             });
                           },
-                          translate('Enable privacy mode'),
+                          translate('perm_privacy_tip'),
                           canModify: canModifyPermission,
                         )
                     ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
-
-const double buttonBottomMargin = 8;
 
 class _CmControlPanel extends StatelessWidget {
   final Client client;
@@ -886,7 +780,7 @@ class _CmControlPanel extends StatelessWidget {
         model.showElevation &&
         client.type_() == ClientType.remote;
     return Column(
-      mainAxisAlignment: MainAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Offstage(
           offstage: !client.inVoiceCall,
@@ -894,7 +788,7 @@ class _CmControlPanel extends StatelessWidget {
             children: [
               Expanded(
                 child: buildButton(context,
-                    color: MyTheme.accent,
+                    color: Piksel.aktif,
                     onClick: null, onTapDown: (details) async {
                   final devicesInfo =
                       await AudioInput.getDevicesInfo(true, true);
@@ -949,26 +843,14 @@ class _CmControlPanel extends StatelessWidget {
                         .toList(),
                   );
                 },
-                    icon: Icon(
-                      Icons.call_rounded,
-                      color: Colors.white,
-                      size: 14,
-                    ),
-                    text: "Audio input",
-                    textColor: Colors.white),
+                    text: "Audio input"),
               ),
               Expanded(
                 child: buildButton(
                   context,
-                  color: Colors.red,
+                  color: Piksel.merah,
                   onClick: () => closeVoiceCall(),
-                  icon: Icon(
-                    Icons.call_end_rounded,
-                    color: Colors.white,
-                    size: 14,
-                  ),
                   text: "Stop voice call",
-                  textColor: Colors.white,
                 ),
               )
             ],
@@ -980,28 +862,16 @@ class _CmControlPanel extends StatelessWidget {
             children: [
               Expanded(
                 child: buildButton(context,
-                    color: MyTheme.accent,
+                    color: Piksel.aktif,
                     onClick: () => handleVoiceCall(true),
-                    icon: Icon(
-                      Icons.call_rounded,
-                      color: Colors.white,
-                      size: 14,
-                    ),
-                    text: "Accept",
-                    textColor: Colors.white),
+                    text: "Accept"),
               ),
               Expanded(
                 child: buildButton(
                   context,
-                  color: Colors.red,
+                  color: Piksel.merah,
                   onClick: () => handleVoiceCall(false),
-                  icon: Icon(
-                    Icons.phone_disabled_rounded,
-                    color: Colors.white,
-                    size: 14,
-                  ),
                   text: "Dismiss",
-                  textColor: Colors.white,
                 ),
               )
             ],
@@ -1010,48 +880,60 @@ class _CmControlPanel extends StatelessWidget {
         Offstage(
           offstage: !client.fromSwitch,
           child: buildButton(context,
-              color: Colors.purple,
+              color: null,
               onClick: () => handleSwitchBack(context),
-              icon: Icon(Icons.reply, color: Colors.white),
-              text: "Switch Sides",
-              textColor: Colors.white),
+              text: "Switch Sides"),
         ),
         Offstage(
           offstage: !showElevation,
           child: buildButton(
             context,
-            color: MyTheme.accent,
+            color: Piksel.aktif,
             onClick: () {
               handleElevate(context);
               windowManager.minimize();
             },
-            icon: Icon(
-              Icons.security_rounded,
-              color: Colors.white,
-              size: 14,
-            ),
             text: 'Elevate',
-            textColor: Colors.white,
           ),
         ),
         Row(
           children: [
+            if (client.type_() == ClientType.remote ||
+                client.type_() == ClientType.file ||
+                client.type_() == ClientType.camera)
+              Expanded(
+                child: Stack(
+                  fit: StackFit.passthrough,
+                  children: [
+                    buildButton(context,
+                        color: null,
+                        height: 40,
+                        onClick: _toggleSidePage,
+                        text: client.type_() == ClientType.file
+                            ? 'File log'
+                            : 'Chat'),
+                    // The tab that used to carry this count is gone.
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: IgnorePointer(
+                          child: unreadMessageCountBuilder(
+                              client.unreadChatMessageCount)),
+                    ),
+                  ],
+                ),
+              ),
             Expanded(
               child: buildButton(context,
-                  color: Colors.redAccent,
+                  color: Piksel.merah,
+                  height: 40,
                   onClick: handleDisconnect,
-                  text: 'Disconnect',
-                  icon: Icon(
-                    Icons.link_off_rounded,
-                    color: Colors.white,
-                    size: 14,
-                  ),
-                  textColor: Colors.white),
+                  text: 'Disconnect'),
             ),
           ],
         )
       ],
-    ).marginOnly(bottom: buttonBottomMargin);
+    );
   }
 
   buildDisconnected(BuildContext context) {
@@ -1060,12 +942,11 @@ class _CmControlPanel extends StatelessWidget {
       children: [
         Expanded(
             child: buildButton(context,
-                color: MyTheme.accent,
+                color: Piksel.aktif,
                 onClick: handleClose,
-                text: 'Close',
-                textColor: Colors.white)),
+                text: 'Close')),
       ],
-    ).marginOnly(bottom: buttonBottomMargin);
+    );
   }
 
   buildUnAuthorized(BuildContext context) {
@@ -1079,22 +960,16 @@ class _CmControlPanel extends StatelessWidget {
             'Y';
     final showAccept = model.approveMode != 'password';
     return Column(
-      mainAxisAlignment: MainAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Offstage(
           offstage: !showElevation || !showAccept,
-          child: buildButton(context, color: Colors.green[700], onClick: () {
+          child: buildButton(context, color: Piksel.aktif, onClick: () {
             handleAccept(context);
             handleElevate(context);
             windowManager.minimize();
           },
               text: 'Accept and Elevate',
-              icon: Icon(
-                Icons.security_rounded,
-                color: Colors.white,
-                size: 14,
-              ),
-              textColor: Colors.white,
               tooltip: 'accept_and_elevate_btn_tooltip'),
         ),
         Row(
@@ -1102,96 +977,65 @@ class _CmControlPanel extends StatelessWidget {
           children: [
             if (showAccept)
               Expanded(
-                child: Column(
-                  children: [
-                    buildButton(
-                      context,
-                      color: MyTheme.accent,
-                      onClick: () {
-                        handleAccept(context);
-                        windowManager.minimize();
-                      },
-                      text: 'Accept',
-                      textColor: Colors.white,
-                    ),
-                  ],
+                child: buildButton(
+                  context,
+                  color: Piksel.aktif,
+                  height: 40,
+                  onClick: () {
+                    handleAccept(context);
+                    windowManager.minimize();
+                  },
+                  text: 'Accept',
                 ),
               ),
             Expanded(
               child: buildButton(
                 context,
-                color: Colors.transparent,
-                border: Border.all(color: Colors.grey),
+                color: null,
+                height: 40,
                 onClick: handleDisconnect,
                 text: 'Cancel',
-                textColor: null,
               ),
             ),
           ],
         ),
       ],
-    ).marginOnly(bottom: buttonBottomMargin);
+    );
   }
 
   Widget buildButton(BuildContext context,
       {required Color? color,
       GestureTapCallback? onClick,
-      Widget? icon,
-      BoxBorder? border,
       required String text,
-      required Color? textColor,
+      double height = 32,
       String? tooltip,
       GestureTapDownCallback? onTapDown}) {
     assert(!(onClick == null && onTapDown == null));
-    Widget textWidget;
-    if (icon != null) {
-      textWidget = Text(
-        translate(text),
-        style: TextStyle(color: textColor),
-        textAlign: TextAlign.center,
-      );
+    return TombolPiksel(
+      label: translate(text),
+      height: height,
+      padding: 6,
+      ragam: color == Piksel.aktif
+          ? RagamTombol.utama
+          : color == Piksel.merah
+              ? RagamTombol.merah
+              : RagamTombol.biasa,
+      tooltip: tooltip == null ? null : translate(tooltip),
+      onTap: onClick == null ? null : () => checkClickTime(client.id, onClick),
+      onTapDown: onTapDown == null
+          ? null
+          : (details) =>
+              checkClickTime(client.id, () => onTapDown.call(details)),
+    ).marginAll(2);
+  }
+
+  /// The chat, or the file log of a file transfer, beside this panel.
+  void _toggleSidePage() {
+    if (client.type_() == ClientType.file) {
+      gFFI.chatModel.toggleCMFilePage();
     } else {
-      textWidget = Expanded(
-        child: Text(
-          translate(text),
-          style: TextStyle(color: textColor),
-          textAlign: TextAlign.center,
-        ),
-      );
+      gFFI.chatModel.toggleCMChatPage(MessageKey(client.peerId, client.id));
     }
-    final borderRadius = BorderRadius.circular(10.0);
-    final btn = Container(
-      height: 28,
-      decoration: BoxDecoration(
-          color: color, borderRadius: borderRadius, border: border),
-      child: InkWell(
-        borderRadius: borderRadius,
-        onTap: () {
-          if (onClick == null) return;
-          checkClickTime(client.id, onClick);
-        },
-        onTapDown: (details) {
-          if (onTapDown == null) return;
-          checkClickTime(client.id, () {
-            onTapDown.call(details);
-          });
-        },
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Offstage(offstage: icon == null, child: icon).marginOnly(right: 5),
-            textWidget,
-          ],
-        ),
-      ),
-    );
-    return (tooltip != null
-            ? Tooltip(
-                message: translate(tooltip),
-                child: btn,
-              )
-            : btn)
-        .marginAll(4);
   }
 
   void handleDisconnect() {

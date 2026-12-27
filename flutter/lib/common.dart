@@ -577,10 +577,13 @@ class MyTheme {
   );
 
   static ThemeMode getThemeModePreference() {
+    // BeDesk: a theme saved by an older version must not bring the light look back.
+    if (isDesktop) return ThemeMode.dark;
     return themeModeFromString(bind.mainGetLocalOption(key: kCommConfKeyTheme));
   }
 
   static Future<void> changeDarkMode(ThemeMode mode) async {
+    if (isDesktop) return;
     Get.changeThemeMode(mode);
     if (desktopType == DesktopType.main || isAndroid || isIOS || isWeb) {
       if (mode == ThemeMode.system) {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../common.dart';
+import '../../common/piksel.dart';
 
 class Button extends StatefulWidget {
   final GestureTapCallback onTap;
@@ -53,18 +54,18 @@ class _ButtonState extends State<Button> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: pressed.value
-                      ? MyTheme.accent
+                      ? Piksel.sun
                       : (widget.isOutline
                           ? Colors.transparent
-                          : MyTheme.button),
+                          : Piksel.aktif),
                   border: Border.all(
                     color: pressed.value
-                        ? MyTheme.accent
+                        ? Piksel.sun
                         : hover.value
                             ? MyTheme.hoverBorder
                             : (widget.isOutline
                                 ? widget.borderColor ?? MyTheme.border
-                                : MyTheme.button),
+                                : Piksel.aktif),
                   ),
                   borderRadius: BorderRadius.circular(widget.radius ?? 5),
                 ),
@@ -77,7 +78,7 @@ class _ButtonState extends State<Button> {
                       color: widget.isOutline
                           ? widget.textColor ??
                               Theme.of(context).textTheme.titleLarge?.color
-                          : Colors.white),
+                          : Piksel.tintaAktif),
                 ).marginSymmetric(horizontal: 12),
               )),
         ));
@@ -132,16 +133,16 @@ class _FixedWidthButtonState extends State<FixedWidthButton> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: pressed.value
-                  ? MyTheme.accent
-                  : (widget.isOutline ? Colors.transparent : MyTheme.button),
+                  ? Piksel.sun
+                  : (widget.isOutline ? Colors.transparent : Piksel.aktif),
               border: Border.all(
                 color: pressed.value
-                    ? MyTheme.accent
+                    ? Piksel.sun
                     : hover.value
                         ? MyTheme.hoverBorder
                         : (widget.isOutline
                             ? widget.borderColor ?? MyTheme.border
-                            : MyTheme.button),
+                            : Piksel.aktif),
               ),
               borderRadius: BorderRadius.circular(widget.radius ?? 5),
             ),
@@ -160,7 +161,7 @@ class _FixedWidthButtonState extends State<FixedWidthButton> {
                         color: widget.isOutline
                             ? widget.textColor ??
                                 Theme.of(context).textTheme.titleLarge?.color
-                            : Colors.white),
+                            : Piksel.tintaAktif),
                   ).marginSymmetric(horizontal: 12),
                 ),
               ],

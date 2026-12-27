@@ -32,12 +32,13 @@ def edit(rel, pairs, required=True):
     print(f"branded {rel}")
 
 
-# Our server. The key is a public key, so it is safe to keep here; the
-# BEDESK_SERVER / BEDESK_KEY repository secrets override these if set.
-DEFAULT_SERVER = "139.190.110.131"
-DEFAULT_KEY = "Q2YwZp3XWrJ+LZQ0USKfelRFZEs+UHH8X5UPcXXyNY8="
-server = os.environ.get("BEDESK_SERVER", "").strip() or DEFAULT_SERVER
-key = os.environ.get("BEDESK_KEY", "").strip() or DEFAULT_KEY
+# Our server and its public key come only from the BEDESK_SERVER / BEDESK_KEY
+# repository secrets. There is no fallback here on purpose: this repository is
+# public, and a stale default would send new installs to the wrong server.
+server = os.environ.get("BEDESK_SERVER", "").strip()
+key = os.environ.get("BEDESK_KEY", "").strip()
+if not server or not key:
+    sys.exit("brand.py: set the BEDESK_SERVER and BEDESK_KEY repository secrets first")
 
 # Runtime app name, default server and its public key.
 edit("libs/hbb_common/src/config.rs", [
@@ -86,4 +87,4 @@ for lang in sorted((ROOT / "src/lang").glob("*.rs")):
     lang.write_text("\n".join(lines), encoding="utf-8")
 print("branded src/lang/*.rs")
 
-print(f"{APP} branding applied, server {server}")
+print(f"{APP} branding applied")

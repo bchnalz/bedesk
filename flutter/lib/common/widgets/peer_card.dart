@@ -2,6 +2,7 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_hbb/common/piksel.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
@@ -55,8 +56,153 @@ class _PeerCardState extends State<_PeerCard>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (isDesktop) return _buildPixelRow();
     return Obx(() =>
         stateGlobal.isPortrait.isTrue ? _buildPortrait() : _buildLandscape());
+  }
+
+  final _rowHover = false.obs;
+
+  /// BeDesk: one PC per row. The buttons lie beside the row's own gesture
+  /// detector, not inside it, so its double click does not delay them.
+  Widget _buildPixelRow() {
+    final peer = super.widget.peer;
+    final model = Provider.of<PeerTabModel>(context);
+    final memilih = model.multiSelectionMode;
+    final terpilih = memilih && model.isPeerSelected(peer.id);
+    hideUsernameOnCard ??=
+        bind.mainGetBuildinOption(key: kHideUsernameOnCard) == 'Y';
+    final id = formatID(peer.id);
+    final nama = peer.alias.isNotEmpty
+        ? peer.alias
+        : peer.hostname.isNotEmpty
+            ? peer.hostname
+            : id;
+    final pengguna = hideUsernameOnCard == true ? '' : peer.username;
+    final catatan = _showNote(peer) ? peer.note : '';
+    final tags = _frontN(peer.tags, 25)
+        .map((e) => gFFI.abModel.getCurrentAbTagColor(e))
+        .toList();
+    const redup = TextStyle(fontSize: 15, height: 1.25, color: Piksel.soft);
+    Widget sel(String teks, TextStyle style) => Text(teks,
+        maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+
+    return MouseRegion(
+      onEnter: (_) => _rowHover.value = true,
+      onExit: (_) => _rowHover.value = false,
+      child: LayoutBuilder(builder: (context, constraints) {
+        final lebar = constraints.maxWidth >= 640;
+        return Obx(() {
+          final tampilAksi = _rowHover.value && !memilih;
+          return Stack(children: [
+            Positioned.fill(
+              child: gestureDetector(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: _rowHover.value || terpilih
+                        ? Piksel.pan2
+                        : Colors.transparent,
+                    border: const Border(top: BorderSide(color: Piksel.line)),
+                  ),
+                  child: Row(children: [
+                    PcPiksel(online: peer.online),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 6,
+                      child: Row(children: [
+                        Flexible(
+                          child: sel(
+                              nama,
+                              TextStyle(
+                                  fontSize: 16,
+                                  height: 1.25,
+                                  fontWeight: FontWeight.w700,
+                                  color: peer.online
+                                      ? Piksel.ink
+                                      : Piksel.soft)),
+                        ),
+                        if (_shouldBuildPasswordIcon(peer))
+                          const Icon(Icons.key, size: 12, color: Piksel.soft)
+                              .marginOnly(left: 6),
+                        if (tags.isNotEmpty)
+                          CustomPaint(
+                            size: const Size(24, 6),
+                            painter: TagPainter(radius: 3, colors: tags),
+                          ).marginOnly(left: 14),
+                      ]),
+                    ),
+                    const SizedBox(width: 12),
+                    SizedBox(width: 104, child: sel(id, redup)),
+                    if (lebar) ...[
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 5,
+                        child: sel(
+                            [pengguna, catatan]
+                                .where((e) => e.isNotEmpty)
+                                .join('  '),
+                            redup),
+                      ),
+                    ],
+                    // room for the buttons that appear on hover
+                    SizedBox(width: lebar ? 176 : 0),
+                    if (memilih)
+                      Icon(
+                          terpilih
+                              ? Icons.check_box
+                              : Icons.check_box_outline_blank,
+                          color: terpilih ? Piksel.sun : Piksel.soft),
+                  ]),
+                ),
+              ),
+            ),
+            if (tampilAksi)
+              Positioned(
+                right: 0,
+                top: 1,
+                bottom: 0,
+                child: Container(
+                  color: Piksel.pan2,
+                  padding: const EdgeInsets.only(left: 8, right: 10),
+                  alignment: Alignment.center,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    TombolPiksel(
+                      label: translate('Connect'),
+                      ragam: RagamTombol.utama,
+                      height: 30,
+                      padding: 10,
+                      onTap: () => widget.connect(context, peer.id),
+                    ),
+                    const SizedBox(width: 4),
+                    TombolPiksel(
+                      ikon: 'berkas',
+                      height: 30,
+                      ragam: RagamTombol.redup,
+                      tooltip: translate('Transfer file'),
+                      onTap: () => connectInPeerTab(context, peer, widget.tab,
+                          isFileTransfer: true),
+                    ),
+                    const SizedBox(width: 4),
+                    TombolPiksel(
+                      ikon: 'titik',
+                      height: 30,
+                      ragam: RagamTombol.redup,
+                      tooltip: translate('More'),
+                      onTapDown: (e) {
+                        final p = e.globalPosition;
+                        _menuPos =
+                            RelativeRect.fromLTRB(p.dx, p.dy, p.dx, p.dy);
+                      },
+                      onTap: () => _showPeerMenu(peer.id),
+                    ),
+                  ]),
+                ),
+              ),
+          ]);
+        });
+      }),
+    );
   }
 
   Widget gestureDetector({required Widget child}) {

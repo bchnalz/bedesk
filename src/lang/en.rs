@@ -296,5 +296,16 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("wayland-drm-tip", "For unattended access on Wayland, try DRM screen capture, or use X11 if it does not work."),
         ("login-wayland-drm-tip", "To access the Wayland login screen, try DRM screen capture or switch it to X11."),
         ("unicode-input-tip", "Capture Unicode text sent by tools such as KeePassXC Auto-Type. Requires input source 1."),
+        ("based_on_tip", "Based on"),
+        ("agpl_tip", "AGPL-3.0 licence"),
+        ("being_controlled_tip", "This PC is being controlled"),
+        ("perm_keyboard_tip", "Keyboard and mouse"),
+        ("perm_clipboard_tip", "Copy and paste"),
+        ("perm_audio_tip", "Sound"),
+        ("perm_file_tip", "File copy and paste"),
+        ("perm_restart_tip", "Restart this PC"),
+        ("perm_recording_tip", "Record the session"),
+        ("perm_block_input_tip", "Block this PC's input"),
+        ("perm_privacy_tip", "Privacy mode"),
     ].iter().cloned().collect();
 }

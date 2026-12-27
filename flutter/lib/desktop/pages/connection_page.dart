@@ -2,7 +2,6 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/widgets/connection_page_title.dart';
@@ -15,6 +14,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
 
 import '../../common.dart';
+import '../../common/piksel.dart';
 import '../../common/formatter/id_formatter.dart';
 import '../../common/widgets/peer_tab_page.dart';
 import '../../common/widgets/autocomplete.dart';
@@ -63,9 +63,63 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
     super.dispose();
   }
 
+  /// BeDesk: status beside the PC picture. The default server is ours, so
+  /// upstream's hint to set up your own server is not shown.
+  Widget _buildPiksel() {
+    return Obx(() {
+      final berhenti = _svcStopped.value;
+      final status = stateGlobal.svcStatus.value;
+      final siap = !berhenti && status == SvcStatus.ready;
+      final menunggu = berhenti || status == SvcStatus.connecting;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            LampuPiksel(
+                color: siap
+                    ? Piksel.lampu
+                    : menunggu
+                        ? Piksel.lampuKuning
+                        : Piksel.lampuMerah),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                berhenti
+                    ? translate("Service is not running")
+                    : siap
+                        ? translate('Ready')
+                        : menunggu
+                            ? translate("connecting_status")
+                            : translate("not_ready_status"),
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.25,
+                  fontWeight: FontWeight.w600,
+                  color: siap
+                      ? Piksel.hijau
+                      : menunggu
+                          ? Piksel.sun
+                          : const Color(0xFFFF9E95),
+                ),
+              ),
+            ),
+          ]),
+          if (berhenti)
+            TombolPiksel(
+              label: translate("Start service"),
+              height: 28,
+              onTap: () => start_service(true),
+            ).marginOnly(top: 6),
+        ],
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final isIncomingOnly = bind.isIncomingOnly();
+    if (!isIncomingOnly) return _buildPiksel();
     startServiceWidget() => Offstage(
           offstage: !_svcStopped.value,
           child: InkWell(
@@ -303,24 +357,13 @@ class _ConnectionPageState extends State<ConnectionPage>
 
   @override
   Widget build(BuildContext context) {
-    final isOutgoingOnly = bind.isOutgoingOnly();
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-            child: Column(
-          children: [
-            Row(
-              children: [
-                Flexible(child: _buildRemoteIDTextField(context)),
-              ],
-            ).marginOnly(top: 22),
-            SizedBox(height: 12),
-            Divider().paddingOnly(right: 12),
-            Expanded(child: PeerTabPage()),
-          ],
-        ).paddingOnly(left: 12.0)),
-        if (!isOutgoingOnly) const Divider(height: 1),
-        if (!isOutgoingOnly) OnlineStatusWidget()
+        _buildRemoteIDTextField(context),
+        const SizedBox(height: 12),
+        const Expanded(
+            child: PanelPiksel(bingkai: Piksel.gold, child: PeerTabPage())),
       ],
     );
   }
@@ -333,6 +376,16 @@ class _ConnectionPageState extends State<ConnectionPage>
       bool isTerminal = false,
       bool isTcpTunneling = false}) {
     var id = _idController.id;
+    // BeDesk: a known PC may be typed by name instead of picked from the list.
+    final nama = id.trim().toLowerCase();
+    final peers = _allPeersLoader.peers;
+    if (nama.isNotEmpty && !peers.any((p) => p.id.toLowerCase() == nama)) {
+      final cocok = peers
+          .where((p) =>
+              p.hostname.toLowerCase() == nama || p.alias.toLowerCase() == nama)
+          .toList();
+      if (cocok.length == 1) id = cocok.first.id;
+    }
     connect(context, id,
         isFileTransfer: isFileTransfer,
         isViewCamera: isViewCamera,
@@ -376,16 +429,11 @@ class _ConnectionPageState extends State<ConnectionPage>
   /// UI for the remote ID TextField.
   /// Search for a peer.
   Widget _buildRemoteIDTextField(BuildContext context) {
-    var w = Container(
-      width: 320 + 20 * 2,
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
-      decoration: BoxDecoration(
-          borderRadius: const BorderRadius.all(Radius.circular(13)),
-          border: Border.all(color: Theme.of(context).colorScheme.background)),
-      child: Ink(
-        child: Column(
+    return PanelPiksel(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: Column(
           children: [
-            getConnectionPageTitle(context, false).marginOnly(bottom: 15),
+            getConnectionPageTitle(context, false).marginOnly(bottom: 10),
             Row(
               children: [
                 Expanded(
@@ -447,27 +495,36 @@ class _ConnectionPageState extends State<ConnectionPage>
                   ) {
                     updateTextAndPreserveSelection(
                         fieldTextEditingController, _idController.text);
-                    return Obx(() => TextField(
+                    return Obx(() => CekungPiksel(
+                        height: 44,
+                        fokus: _idInputFocused.value,
+                        child: TextField(
                           autocorrect: false,
                           enableSuggestions: false,
                           keyboardType: TextInputType.visiblePassword,
                           focusNode: fieldFocusNode,
                           style: const TextStyle(
-                            fontFamily: 'WorkSans',
-                            fontSize: 22,
-                            height: 1.4,
+                            fontFamily: Piksel.huruf,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w600,
+                            height: 1.3,
                           ),
                           maxLines: 1,
                           cursorColor:
                               Theme.of(context).textTheme.titleLarge?.color,
                           decoration: InputDecoration(
                               filled: false,
+                              border: InputBorder.none,
+                              hintStyle: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: Piksel.soft),
                               counterText: '',
                               hintText: _idInputFocused.value
                                   ? null
                                   : translate('Enter Remote ID'),
                               contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 15, vertical: 13)),
+                                  vertical: 6)),
                           controller: fieldTextEditingController,
                           inputFormatters: [IDTextInputFormatter()],
                           onChanged: (v) {
@@ -476,7 +533,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                           onSubmitted: (_) {
                             onConnect();
                           },
-                        ).workaroundFreezeLinuxMint());
+                        ).workaroundFreezeLinuxMint()));
                   },
                   onSelected: (option) {
                     setState(() {
@@ -546,39 +603,24 @@ class _ConnectionPageState extends State<ConnectionPage>
                     );
                   },
                 )),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 13.0),
-              child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                SizedBox(
-                  height: 28.0,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      onConnect();
-                    },
-                    child: Text(translate("Connect")),
-                  ),
+                const SizedBox(width: 6),
+                TombolPiksel(
+                  label: translate("Connect"),
+                  ragam: RagamTombol.utama,
+                  height: 44,
+                  padding: 20,
+                  fontSize: 17,
+                  onTap: () => onConnect(),
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  height: 28.0,
-                  width: 28.0,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Theme.of(context).dividerColor),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Center(
-                    child: StatefulBuilder(
+                const SizedBox(width: 6),
+                StatefulBuilder(
                       builder: (context, setState) {
                         var offset = Offset(0, 0);
-                        return Obx(() => InkWell(
-                              child: _menuOpen.value
-                                  ? Transform.rotate(
-                                      angle: pi,
-                                      child: Icon(IconFont.more, size: 14),
-                                    )
-                                  : Icon(IconFont.more, size: 14),
+                        return Obx(() => TombolPiksel(
+                              ikon: 'bawah',
+                              height: 44,
+                              terpilih: _menuOpen.value,
+                              tooltip: translate('More'),
                               onTapDown: (e) {
                                 offset = e.globalPosition;
                               },
@@ -650,15 +692,10 @@ class _ConnectionPageState extends State<ConnectionPage>
                             ));
                       },
                     ),
-                  ),
-                ),
-              ]),
+              ],
             ),
           ],
-        ),
       ),
     );
-    return Container(
-        constraints: const BoxConstraints(maxWidth: 600), child: w);
   }
 }

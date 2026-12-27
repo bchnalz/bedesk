@@ -203,8 +203,17 @@ pub fn translate(name: String) -> String {
 }
 
 pub fn translate_locale(name: String, locale: &str) -> String {
+    let chosen = hbb_common::config::LocalConfig::get_option("lang");
+    // BeDesk: Indonesian unless another language is chosen in the settings. Most
+    // of our PCs run an English Windows, so the system locale says little.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let chosen = if chosen.is_empty() {
+        "id".to_owned()
+    } else {
+        chosen
+    };
     let lang = resolve_lang(
-        &hbb_common::config::LocalConfig::get_option("lang"),
+        &chosen,
         locale,
         cjk_ui_unavailable(),
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/common/piksel.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
@@ -89,6 +90,42 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
     super.dispose();
   }
 
+  // BeDesk: name and the two pages as pixel buttons, always visible.
+  Widget _buildMainBar() {
+    Widget tombol(String label, bool terpilih, VoidCallback onTap) =>
+        // As for tabs, dragging a button must not move the window.
+        GestureDetector(
+          onPanStart: (_) {},
+          child: TombolPiksel(
+            label: translate(label),
+            ragam: RagamTombol.redup,
+            terpilih: terpilih,
+            onTap: onTap,
+          ),
+        );
+    return Obx(() {
+      final state = tabController.state.value;
+      final key = state.selected < state.tabs.length
+          ? state.tabs[state.selected].key
+          : kTabLabelHomePage;
+      return Row(children: [
+        const SizedBox(width: 14),
+        Text(bind.mainGetAppNameSync(),
+            style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                shadows: Piksel.bayangan)),
+        const SizedBox(width: 20),
+        tombol(kTabLabelHomePage, key == kTabLabelHomePage,
+            () => tabController.jumpToByKey(kTabLabelHomePage)),
+        const SizedBox(width: 6),
+        if (!bind.isIncomingOnly() && !bind.isDisableSettings())
+          tombol(kTabLabelSettingPage, key == kTabLabelSettingPage,
+              DesktopTabPage.onAddSetting),
+      ]);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final tabWidget = Container(
@@ -96,15 +133,7 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
             backgroundColor: Theme.of(context).colorScheme.background,
             body: DesktopTab(
               controller: tabController,
-              tail: Offstage(
-                offstage: bind.isIncomingOnly() || bind.isDisableSettings(),
-                child: ActionIcon(
-                  message: 'Settings',
-                  icon: IconFont.menu,
-                  onTap: DesktopTabPage.onAddSetting,
-                  isClose: false,
-                ),
-              ),
+              mainBar: _buildMainBar(),
             )));
     return isMacOS || kUseCompatibleUiMode
         ? tabWidget

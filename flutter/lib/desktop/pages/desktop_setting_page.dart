@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/common/piksel.dart';
 import 'package:flutter_hbb/common/widgets/audio_input.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/consts.dart';
@@ -39,7 +40,7 @@ const double _kRadioLeftMargin = 10;
 const double _kListViewBottomMargin = 15;
 const double _kTitleFontSize = 20;
 const double _kContentFontSize = 15;
-const Color _accentColor = MyTheme.accent;
+const Color _accentColor = Piksel.sun;
 const String _kSettingPageControllerTag = 'settingPageController';
 const String _kSettingPageTabKeyTag = 'settingPageTabKey';
 
@@ -467,6 +468,8 @@ class _GeneralState extends State<_General> {
   }
 
   Widget theme() {
+    // BeDesk: desktop has one look, so there is nothing to choose.
+    if (isDesktop) return const Offstage();
     final current = MyTheme.getThemeModePreference().toShortString();
     onChanged(String value) async {
       await MyTheme.changeDarkMode(MyTheme.themeModeFromString(value));

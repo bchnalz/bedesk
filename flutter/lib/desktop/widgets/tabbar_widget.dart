@@ -7,6 +7,7 @@ import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide TabBarTheme;
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/common/piksel.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/remote_page.dart';
 import 'package:flutter_hbb/desktop/pages/view_camera_page.dart';
@@ -253,6 +254,10 @@ class DesktopTab extends StatefulWidget {
   final Color? unSelectedTabBackgroundColor;
   final Color? selectedBorderColor;
 
+  /// BeDesk: replaces the icon and the tab strip, in a bar [mainBarHeight] high.
+  final Widget? mainBar;
+  final double mainBarHeight;
+
   final DesktopTabController controller;
 
   final _scrollDebounce = Debouncer(delay: Duration(milliseconds: 50));
@@ -262,7 +267,8 @@ class DesktopTab extends StatefulWidget {
   DesktopTab({
     Key? key,
     required this.controller,
-    this.showLogo = true,
+    // BeDesk: no logo in any window.
+    this.showLogo = false,
     this.showTitle = false,
     this.showMinimize = true,
     this.showMaximize = true,
@@ -277,6 +283,8 @@ class DesktopTab extends StatefulWidget {
     this.selectedTabBackgroundColor,
     this.unSelectedTabBackgroundColor,
     this.selectedBorderColor,
+    this.mainBar,
+    this.mainBarHeight = 48,
   }) : super(key: key);
 
   static RxString tablabelGetter(String peerId) {
@@ -526,7 +534,19 @@ class _DesktopTabState extends State<DesktopTab>
     return Column(children: [
       Obx(() {
         if (stateGlobal.showTabBar.isTrue &&
-            !(kUseCompatibleUiMode && isHideSingleItem())) {
+            (widget.mainBar != null ||
+                !(kUseCompatibleUiMode && isHideSingleItem()))) {
+          if (widget.mainBar != null) {
+            return Container(
+              height: widget.mainBarHeight,
+              decoration: const BoxDecoration(
+                color: Piksel.bg,
+                border:
+                    Border(bottom: BorderSide(color: Piksel.pan2, width: 2)),
+              ),
+              child: _buildBar(),
+            );
+          }
           final showBottomDivider = _showTabBarBottomDivider(tabType);
           return SizedBox(
             height: _kTabBarHeight,
@@ -644,6 +664,9 @@ class _DesktopTabState extends State<DesktopTab>
                         child: const SizedBox(
                           width: 78,
                         )),
+                    if (widget.mainBar != null)
+                      Expanded(child: widget.mainBar!),
+                    if (widget.mainBar == null)
                     Offstage(
                       offstage: kUseCompatibleUiMode || isMacOS,
                       child: Row(children: [
@@ -662,6 +685,7 @@ class _DesktopTabState extends State<DesktopTab>
                         right: 10,
                       ),
                     ),
+                    if (widget.mainBar == null)
                     Expanded(
                         child: Listener(
                             // handle mouse wheel
@@ -706,7 +730,8 @@ class _DesktopTabState extends State<DesktopTab>
           showClose: showClose,
           onClose: onWindowCloseButton,
           labelGetter: labelGetter,
-        ).paddingOnly(left: 10)
+          actionSize: widget.mainBar != null ? 36 : _kTabBarHeight - 1,
+        ).paddingOnly(left: 10, right: widget.mainBar != null ? 4 : 0)
       ],
     );
   }
@@ -725,6 +750,7 @@ class WindowActionPanel extends StatefulWidget {
 
   final RxList<String> invisibleTabKeys;
   final LabelGetter? labelGetter;
+  final double actionSize;
 
   const WindowActionPanel(
       {Key? key,
@@ -737,7 +763,8 @@ class WindowActionPanel extends StatefulWidget {
       this.showMaximize = true,
       this.showClose = true,
       this.onClose,
-      this.labelGetter})
+      this.labelGetter,
+      this.actionSize = _kTabBarHeight - 1})
       : super(key: key);
 
   @override
@@ -784,6 +811,7 @@ class WindowActionPanelState extends State<WindowActionPanel> {
             children: [
               if (widget.showMinimize && !isMacOS)
                 ActionIcon(
+                  boxSize: widget.actionSize,
                   message: 'Minimize',
                   icon: IconFont.min,
                   onTap: () {
@@ -797,6 +825,7 @@ class WindowActionPanelState extends State<WindowActionPanel> {
                 ),
               if (widget.showMaximize && !isMacOS)
                 Obx(() => ActionIcon(
+                      boxSize: widget.actionSize,
                       message: stateGlobal.isMaximized.isTrue
                           ? 'Restore'
                           : 'Maximize',
@@ -810,6 +839,7 @@ class WindowActionPanelState extends State<WindowActionPanel> {
                     )),
               if (widget.showClose && !isMacOS)
                 ActionIcon(
+                  boxSize: widget.actionSize,
                   message: 'Close',
                   icon: IconFont.close,
                   onTap: () async {
@@ -1491,6 +1521,18 @@ class TabbarTheme extends ThemeExtension<TabbarTheme> {
       hoverColor: Colors.black26,
       closeHoverColor: Colors.black,
       selectedTabBackgroundColor: Colors.black26);
+
+  static const piksel = TabbarTheme(
+      selectedTabIconColor: Piksel.sun,
+      unSelectedTabIconColor: Piksel.kenop,
+      selectedTextColor: Piksel.ink,
+      unSelectedTextColor: Piksel.soft,
+      selectedIconColor: Piksel.ink,
+      unSelectedIconColor: Piksel.soft,
+      dividerColor: Piksel.line,
+      hoverColor: Piksel.pan2,
+      closeHoverColor: Piksel.edge,
+      selectedTabBackgroundColor: Piksel.pan2);
 
   @override
   ThemeExtension<TabbarTheme> copyWith({
