@@ -85,43 +85,75 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   /// BeDesk: this PC's ID and password, with the app's name at the bottom.
+  /// The install or upgrade card stays outside the scroll view, so that its
+  /// button is visible in a short window too.
   Widget buildPixelPane(BuildContext context, bool sempit) {
+    final tepi = EdgeInsets.symmetric(horizontal: sempit ? 10 : 14);
     return ChangeNotifierProvider.value(
       value: gFFI.serverModel,
       child: PanelPiksel(
-        padding: EdgeInsets.symmetric(
-            horizontal: sempit ? 10 : 14, vertical: sempit ? 12 : 14),
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                controller: _leftPaneScrollController,
-                child: Column(
-                  key: _childKey,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    buildPresetPasswordWarning(),
-                    _buildPcIni(),
-                    const SizedBox(height: 12),
-                    Text(
-                      translate("desk_tip"),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          fontSize: 15, height: 1.3, color: Piksel.soft),
+        padding: EdgeInsets.symmetric(vertical: sempit ? 12 : 14),
+        child: LayoutBuilder(builder: (context, constraints) {
+          return Obx(() {
+            final kartu = buildHelpCards(stateGlobal.updateUrl.value);
+            final adaKartu = kartu is! Container && kartu is! SizedBox;
+            final ringkas = adaKartu && constraints.maxHeight < 720;
+            final pendek = adaKartu && constraints.maxHeight < 560;
+            return Column(
+              children: [
+                Expanded(
+                  // The scrollbar runs in the panel's side padding.
+                  child: ScrollbarTheme(
+                    data: ScrollbarTheme.of(context)
+                        .copyWith(crossAxisMargin: 2),
+                    child: SingleChildScrollView(
+                      controller: _leftPaneScrollController,
+                      padding: tepi,
+                      child: Column(
+                        key: _childKey,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          buildPresetPasswordWarning(),
+                          _buildPcIni(),
+                          if (!ringkas) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              translate("desk_tip"),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  fontSize: 15,
+                                  height: 1.3,
+                                  color: Piksel.soft),
+                            ),
+                          ],
+                          _buildIdPiksel(sempit),
+                          Consumer<ServerModel>(
+                              builder: (context, model, _) =>
+                                  _buildSandiPiksel(model)),
+                          if (ringkas) ...[
+                            const SizedBox(height: 12),
+                            _buildAsal(),
+                          ],
+                        ],
+                      ),
                     ),
-                    _buildIdPiksel(sempit),
-                    Consumer<ServerModel>(
-                        builder: (context, model, _) =>
-                            _buildSandiPiksel(model)),
-                    Obx(() => buildHelpCards(stateGlobal.updateUrl.value)),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            _buildMerek(),
-          ],
-        ),
+                if (adaKartu)
+                  ConstrainedBox(
+                    constraints:
+                        BoxConstraints(maxHeight: constraints.maxHeight / 2),
+                    child: SingleChildScrollView(padding: tepi, child: kartu),
+                  ),
+                const SizedBox(height: 8),
+                Padding(
+                    padding: tepi,
+                    child: _buildMerek(
+                        denganLogo: !pendek, denganAsal: !ringkas)),
+              ],
+            );
+          });
+        }),
       ),
     );
   }
@@ -274,17 +306,18 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   final _versi = bind.mainGetVersion();
 
-  Widget _buildMerek() {
-    const redup = TextStyle(fontSize: 14, height: 1.35, color: Piksel.soft);
+  Widget _buildMerek({required bool denganLogo, required bool denganAsal}) {
     return Column(
       children: [
-        Image.asset('assets/bedesk_logo.png',
-            width: 132,
-            height: 36,
-            fit: BoxFit.fill,
-            filterQuality: FilterQuality.none,
-            semanticLabel: 'BeDesk'),
-        const SizedBox(height: 6),
+        if (denganLogo) ...[
+          Image.asset('assets/bedesk_logo.png',
+              width: 132,
+              height: 36,
+              fit: BoxFit.fill,
+              filterQuality: FilterQuality.none,
+              semanticLabel: 'BeDesk'),
+          const SizedBox(height: 6),
+        ],
         FutureBuilder<String>(
           future: _versi,
           builder: (_, data) => Text(
@@ -293,7 +326,18 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                 fontSize: 16, height: 1.25, fontWeight: FontWeight.w700),
           ),
         ),
-        const SizedBox(height: 3),
+        if (denganAsal) ...[
+          const SizedBox(height: 3),
+          _buildAsal(),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildAsal() {
+    const redup = TextStyle(fontSize: 14, height: 1.35, color: Piksel.soft);
+    return Column(
+      children: [
         const Text('Developed by End User Support IT\nRSUD RTN 2026',
             textAlign: TextAlign.center, style: redup),
         const SizedBox(height: 4),
@@ -624,7 +668,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   Widget buildInstallCard(String title, String content, String btnText,
       GestureTapCallback onPressed,
-      {double marginTop = 20.0,
+      {double marginTop = 12.0,
       String? help,
       String? link,
       bool? closeButton,
