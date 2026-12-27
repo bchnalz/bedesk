@@ -318,7 +318,7 @@ class TombolPiksel extends StatefulWidget {
   final GestureTapDownCallback? onTapDown;
   final RagamTombol ragam;
 
-  /// Tab yang sedang dibuka: kuning dan tampak tertekan.
+  /// Tab yang sedang dibuka: dibedakan warnanya saja, letaknya tetap.
   final bool terpilih;
   final double height;
   final double padding;
@@ -367,7 +367,7 @@ class _TombolPikselState extends State<TombolPiksel> {
         : widget.ragam == RagamTombol.redup
             ? Piksel.soft
             : Colors.white;
-    final ditekan = (_tekan && aktif) || widget.terpilih;
+    final ditekan = _tekan && aktif;
     final hanyaIkon = widget.label == null;
 
     Widget isi = Row(
