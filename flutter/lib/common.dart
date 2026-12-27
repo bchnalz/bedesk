@@ -3736,6 +3736,7 @@ class ComboBox extends StatelessWidget {
             elevation: 16,
             underline: Container(),
             style: TextStyle(
+                fontFamily: Theme.of(context).textTheme.titleMedium?.fontFamily,
                 color: enabled
                     ? Theme.of(context).textTheme.titleMedium?.color
                     : disabledTextColor(context, enabled)),

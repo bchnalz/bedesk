@@ -212,7 +212,7 @@ class ConnectionManagerState extends State<ConnectionManager>
               showClose: serverModel.clients.length > 1,
               onWindowCloseButton: handleWindowCloseButton,
               controller: serverModel.tabController,
-              selectedBorderColor: MyTheme.accent,
+              selectedBorderColor: Piksel.sun,
               maxLabelWidth: 100,
               tail: null, //buildScrollJumper(),
               tabBuilder: (key, icon, label, themeConf) {
@@ -562,7 +562,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                 checkClickTime(widget.client.id, () => onTap?.call(!enabled))
             : null,
         child: Container(
-          height: 34,
+          height: 32,
           decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: Piksel.line))),
           child: Row(children: [

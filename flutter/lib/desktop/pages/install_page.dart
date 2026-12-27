@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/common/piksel.dart';
 import 'package:flutter_hbb/desktop/widgets/install_directory_confirmation.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -75,7 +76,8 @@ class _InstallPageBodyState extends State<_InstallPageBody>
 
   // todo move to theme.
   final buttonStyle = OutlinedButton.styleFrom(
-    textStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.normal),
+    textStyle: const TextStyle(
+        fontFamily: Piksel.huruf, fontSize: 15, fontWeight: FontWeight.w600),
     padding: EdgeInsets.symmetric(vertical: 15, horizontal: 12),
   );
 
