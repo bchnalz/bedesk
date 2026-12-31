@@ -41,10 +41,14 @@ if not server or not key:
     sys.exit("brand.py: set the BEDESK_SERVER and BEDESK_KEY repository secrets first")
 
 # Runtime app name, default server and its public key.
+# The desktop default view style becomes "Scale adaptive", so a remote screen
+# larger than the technician's is shown whole instead of being cut off.
 edit("libs/hbb_common/src/config.rs", [
     ('RwLock::new("RustDesk".to_owned())', f'RwLock::new("{APP}".to_owned())'),
     ('&["rs-ny.rustdesk.com"]', f'&["{server}"]'),
     (re.compile(r'pub const RS_PUB_KEY: &str = "[^"]*";'), f'pub const RS_PUB_KEY: &str = "{key}";'),
+    ('keys::OPTION_VIEW_STYLE => self.get_string(key, "original", vec!["adaptive"])',
+     'keys::OPTION_VIEW_STYLE => self.get_string(key, "adaptive", vec!["original"])'),
 ])
 
 # Windows file metadata.
